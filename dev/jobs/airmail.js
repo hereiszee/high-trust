@@ -131,19 +131,20 @@ async landing(){/* sloppy approaches from all over, the job's home stage only, f
   const won=res.filter(r=>r.state==='won').length;ok(won>=Math.ceil(N*.8),MODE+': '+won+'/'+N+' sloppy approaches landed and stopped on the runway');
   const bad=errs.filter(e=>!/favicon/.test(e));ok(!bad.length,'no console errors '+bad.slice(0,3).join(' | '));await b.close()},
 
-async perf(){const {b,p,errs,ev}=await boot();
+async perf(){/* PERF_PART=free|wave runs one half per browser (both in one page can hit the container's memory limit) */const PART=process.env.PERF_PART||'both';const {b,p,errs,ev}=await boot();
   const measure=n=>ev(n=>{const H=window.__ht;let d=0,s=0;for(let i=0;i<n;i++){const t0=performance.now();H.step(1);const t1=performance.now();H.draw();const t2=performance.now();s+=t1-t0;d+=t2-t1}
     return{sim:+(s/n).toFixed(2),draw:+(d/n).toFixed(2)}},n);
   /* free flight: the hub, DAD-1 at the same height over the same valley */
-  const ff=await ev(()=>{const H=window.__ht;H.enterHub();H.step(5);const e=HT.Jet.job.ensure();H.enterVehicle(e);H.step(2);const F=HT.Jet.F;F.air=true;F.gear=0;F.gearK=0;F.pos.set(420,95,-120);F.q.setFromEuler(new THREE.Euler(0,0+Math.PI/2,0,'YZX'));F.spd=62;F.thr=.6;for(let i=0;i<40;i++){F.pos.set(420,95,-120);H.step(1)}HT.OpenWorld.buildNear(420,-120,700);return HT.Jet.F.air});
-  await measure(5);const free=await measure(60);info('free flight: '+JSON.stringify(free));
-  await ev(()=>{const H=window.__ht;H.exitVehicle();H.enterHub();H.step(3);window.__A.start();window.__A.air('wave2')});
+  let free=null,ff=true;if(PART!=='wave'){ff=await ev(()=>{const H=window.__ht;H.enterHub();H.step(5);const e=HT.Jet.job.ensure();H.enterVehicle(e);H.step(2);const F=HT.Jet.F;F.air=true;F.gear=0;F.gearK=0;F.pos.set(420,95,-120);F.q.setFromEuler(new THREE.Euler(0,0+Math.PI/2,0,'YZX'));F.spd=62;F.thr=.6;for(let i=0;i<40;i++){F.pos.set(420,95,-120);H.step(1)}HT.OpenWorld.buildNear(420,-120,700);return HT.Jet.F.air});
+  await measure(5);free=await measure(60);info('free flight: '+JSON.stringify(free));if(PART==='free'){await b.close();return}
+  await ev(()=>{const H=window.__ht;H.exitVehicle();H.enterHub();H.step(3)})}
+  await ev(()=>{window.__A.start();window.__A.air('wave2')});
   await ev(()=>{window.__A.place(420,95,-120,0);HT.OpenWorld.buildNear(420,-120,700);window.__A.fire(true)});
   const busy=await ev(()=>{const H=window.__ht,M=H.M,A=window.__A;for(let i=0;i<60;i++){A.place(420,95,-120,0);H.step(1)}return{drones:M.drones.filter(d=>d.st==='fly').length}});
   await measure(5);const wave=await ev(n=>{const H=window.__ht,A=window.__A;let d=0,s=0,tr=0;for(let i=0;i<n;i++){if(window.__A.peek().hot){HT.Keys.fireInput(false,'kb');H.step(1);HT.Keys.fireInput(true,'kb')}A.place(420,95,-120,0);const t0=performance.now();H.step(1);const t1=performance.now();H.draw();const t2=performance.now();s+=t1-t0;d+=t2-t1;tr+=A.peek().tracers}
     return{sim:+(s/n).toFixed(2),draw:+(d/n).toFixed(2),tracers:+(tr/n).toFixed(1)}},60);
   await ev(()=>window.__A.fire(false));info('wave 2, cannon firing: '+JSON.stringify(Object.assign(wave,busy)));
-  ok(ff&&wave.draw<free.draw*1.6+4,'frame time in wave 2 with tracers stays near free flight (draw '+free.draw+' -> '+wave.draw+' ms, sim '+free.sim+' -> '+wave.sim+' ms, SwiftShader)');
+  if(free)ok(ff&&wave.draw<free.draw*1.6+4,'frame time in wave 2 with tracers stays near free flight (draw '+free.draw+' -> '+wave.draw+' ms, sim '+free.sim+' -> '+wave.sim+' ms, SwiftShader)');
   const bad=errs.filter(e=>!/favicon/.test(e));ok(!bad.length,'no console errors '+bad.slice(0,3).join(' | '));await b.close()}};
 
 (async()=>{for(const k of RUN){console.log('--- '+k);try{await SECTIONS[k]()}catch(e){fails++;console.log('FAIL '+k+' threw: '+(e&&e.message||e).split('\n')[0])}}

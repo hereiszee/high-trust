@@ -350,7 +350,7 @@ function assist(M,dt){tmps();const F=JF(),a=A();if(M.ph!=='home'||!F||!F.on||!F.
   /* wings level below 60 m */
   if(alt<60&&Math.abs(F.inp.r)<.6){const u=new THREE.Vector3(0,1,0).applyQuaternion(F.q),r=new THREE.Vector3(0,0,1).applyQuaternion(F.q),bank=Math.atan2(-r.y,u.y);_q.setFromAxisAngle(f,-bank*Math.min(1,dt*(handsOff?2.5:1.2)));F.q.premultiply(_q)}
   /* glide: nose toward the path, never steeper than -7 degrees near the ground */
-  const glide=Math.max(0,(x-TD)*SLOPE),pt=Math.asin(clamp(f.y,-1,1));let want=clamp((glide-alt)*.025-.06,-.22,.05);if(alt<8)want=Math.max(want,x<RWY.x1?-.07:-.05);if(alt<2.5)want=-.01;/* the flare */
+  const glide=Math.max(0,(x-TD)*SLOPE),pt=Math.asin(clamp(f.y,-1,1));let want=clamp((glide-alt)*.025-.06,-.22,.05);if(alt<8)want=Math.max(want,x<RWY.x1?-.07:-.05);if(x<RWY.x1&&alt<8&&alt>2.5)want=Math.min(want,-.05);/* over the runway: settle, don't float */if(alt<2.5)want=-.01;/* the flare */
   if(Math.abs(F.inp.p)<.3||alt<20&&Math.abs(F.inp.p)<.6){const side=new THREE.Vector3(0,0,1).applyQuaternion(F.q);_q.setFromAxisAngle(side,(want-pt)*Math.min(1,dt*4.5));F.q.premultiply(_q)}
   F.q.normalize();if(alt<70&&!F.gear){F.gear=1}const pulling=F.inp.p<-.6;/* nose hard up: the pilot is going around; leave the throttle alone *//* the throttle is eased back once at each step (50 m, 25 m, 5 m): after that W / RT moves it again as normal */
   if(!pulling){const st=M.thrStep|0;if(alt<50&&st<1){M.thrStep=1;F.thr=Math.min(F.thr,.3)}if(alt<25&&st<2){M.thrStep=2;F.thr=Math.min(F.thr,.2)}if(alt<5&&st<3){M.thrStep=3;F.thr=Math.min(F.thr,.1)}}
@@ -443,7 +443,7 @@ function homeTick(M,dt,F,inJet){const a=A(),Jf=JF();
   if(inJet&&Jf.air)M.tdVs=Jf.vs;
   if(inJet&&!Jf.air&&!M.landed&&M.air0!=null){M.landed={vs:M.lastVs||M.tdVs||0,z:Jf.pos.z,x:Jf.pos.x};}
   if(M.landed&&inJet&&Jf.air)M.landed=null;/* a bounce or a touch-and-go */
-  if(M.landed&&inJet&&!Jf.air){Jf.thr=Math.min(Jf.thr,0);/* rolling out: the brakes */const base=HT.Base&&HT.Base.def&&HT.Base.def(),f=base&&base.fence,inPost=f&&Jf.pos.x>f.x0-40&&Jf.pos.x<f.x1+40&&Jf.pos.z>f.z0-40&&Jf.pos.z<f.z1+40;
+  if(M.landed&&inJet&&!Jf.air){Jf.thr=Math.min(Jf.thr,0);Jf.spd=Math.max(0,Jf.spd-10*dt);/* the job's extra braking: a long float still stops on the runway *//* rolling out: the brakes */const base=HT.Base&&HT.Base.def&&HT.Base.def(),f=base&&base.fence,inPost=f&&Jf.pos.x>f.x0-40&&Jf.pos.x<f.x1+40&&Jf.pos.z>f.z0-40&&Jf.pos.z<f.z1+40;
     if(!inPost){F.objs.push(['That\'s not Fort Sensible. Take off again and come home',false,'warn']);M.landed=null;Jf.thr=Jf.thr;return}
     if(Jf.spd<1.5)finish(M)}}
 function finish(M){const a=A(),L=M.landed;const vs=Math.abs(L.vs||0),off=Math.abs(L.z-RWY.z),onRw=L.x>RWY.x0&&L.x<RWY.x1&&off<9;
