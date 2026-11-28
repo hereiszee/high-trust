@@ -82,13 +82,21 @@ Touchdown when the wheels reach the ground with: gear down and extended (gearK >
 the gear down and not climbing, it settles onto the wheels (no floating down the runway). The job adds: stopped inside the post's fence
 (not necessarily on the runway) wins; touchdown grade smooth / firm / rough sets pay and medal, never a fail.
 
-**Proof, input-driven** (`LAND_MODE=kb|pad node dev/jobs/airmail.js landing`): 10 sloppy approaches on the keyboard and 10 on the
-pad. Each starts at the job's home stage from a random spot 970-1400 m east of the runway, 40-430 m off the centre line, 110-260 m
-up, heading up to 34° off, 46-75 m/s, gear up, and the scripted pilot flies it with a clumsy hand: every 0.4-1.2 s a new random stick
-offset of up to ±45% roll and ±32% pitch and a lazy throttle bias, all the way to the ground. Keyboard: **10/10** landed and stopped
-on the runway (10 smooth; sink 2.0-2.6 m/s; within 2.1 m of the centre line; 1 go-around). Pad: **10/10** (4 smooth, 6 firm; sink
-1.4-3.8 m/s; within 3 m of the centre line; no go-arounds). Honest note: in the last 25 m the assist holds the heading and the nose
-whatever the stick does, so these numbers say the guided approach is forgiving, not that an unassisted landing is.
+**The assist helps, it never flies for you.** It nudges heading, wings and nose only while the stick is under 30% (under 60% in the
+last 20-25 m); a firm hand (over 60%) always wins. It eases the throttle back once at 50, 25 and 5 m, after which W / RT move it as normal,
+and pulling the nose hard up leaves the throttle alone (a go-around). Gear comes down by itself below 70 m. Still floating with the
+runway running out: an automatic go-around. Once down, the job adds braking so a long float still stops on the runway.
+
+**Proof, input-driven** (`LAND_MODE=kb|pad LAND_N=3 LAND_SEED=1 node dev/jobs/airmail.js landing`, a few attempts per browser):
+10 sloppy approaches on the keyboard and 10 on the pad. Each starts at the job's home stage from a random spot 970-1400 m east of
+the runway, 50-430 m off the centre line, 110-260 m up (too high), 46-75 m/s (often too fast), heading up to 34° off, gear up (late
+gear), and the scripted pilot flies with a clumsy hand: every 0.4-1.2 s a new random stick offset of up to ±45% roll and ±32% pitch and
+a lazy throttle bias, all the way to the ground.
+
+| | landed and stopped | went around first | crashed | touchdown sink | off centre line |
+|---|---|---|---|---|---|
+| Keyboard | 9 / 10 (4 smooth, 5 firm) | 1 | 1 (floated long, rolled off the runway end) | 2.1-5.3 m/s | ≤ 1.9 m |
+| Pad | 10 / 10 (5 smooth, 5 firm) | 0 | 0 | 1.6-3.9 m/s | ≤ 2.2 m |
 
 ## Scoring and pay
 
@@ -116,12 +124,20 @@ node dev/jobs/airmail.js [safety] [pad] [mouse] [saves] [shots] [perf]   # SHOT=
 The mission HUD (mail, heat, pods) and the landing guidance are drawn by the job's overlay beside the flight HUD, not as job meters:
 the job meters sit top centre, on top of the jet's heading readout.
 
-Frame time (SwiftShader, 1280×720, same spot north of town, world built around it): free flight 9.2 ms draw + 14.2 ms sim; wave 2
-with the cannon firing (7-8 tracers in the air, 4 drones) 10.2 ms draw + 13.8 ms sim.
+Frame time (SwiftShader, 1280×720, same spot north of town, world built around it, each in its own browser): free flight 3.8 ms
+draw + 8.9 ms sim; wave 2 with the cannon firing (7-8 tracers in the air, 8 drones with cargo) 4.4 ms draw + 8.0 ms sim.
+
+Peak browser memory, one flight per browser, drawing every 30th frame for 5,800 steps (~3.2 min): free flight with no job
+3.87 GB; one whole Air Mail run 4.25 GB (+0.38 GB, ~10%: the swarm, the blimp, the effects pools). The rest is the game's own
+flight streaming under SwiftShader. `node dev/jobs-check.js airmail --replay --fresh` reloads the page from the save before the
+replay so each long flight gets a fresh page.
 
 ## Weaknesses (honest)
 
 * The drones are simple: wave 1 flies fixed formations, wave 2 flees with jinks inside a box.
+* After a page reload, a calendar replay of this (or any repeatable) side job pays full instead of half: index.html only marks a
+  repeatable job done in `prog.done` during the session, so `M.rerun` is false after a reload. Core code, not changed here.
+* In the screenshots taken by air start, the Tower's boarding line can still be on screen; in play it has long expired by take-off.
 * The aim assist is generous on purpose; a good player will clear the waves quickly.
 * The landing assist moves the jet's attitude from outside the flight model (the job's `vehicle` hook nudges `HT.Jet.F.q`); it never
   touches jet.js, but a later change to the flight model's hands-off levelling could change how strongly it pulls.
