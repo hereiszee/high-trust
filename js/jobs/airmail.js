@@ -30,12 +30,12 @@ function roles(){try{const PP=HT.People;if(PP&&PP.roles&&!PP.roles.tower)PP.role
 
 /* ---------------- tuning (metres, seconds) ---------------- */
 const K={rate:11,vb:640,range:850,heat:1.55,cool:30,coolHot:22,lockAt:100,unlockAt:35,cone:9*Math.PI/180,padCone:12*Math.PI/180,spread:.006,
-  droneR:4.6,podR:3.2,droneHp:3,podHp:20,w1:7,w2:5,w1Spd:24,w2Spd:37,blimpSpd:6,safePeople:150,safeNpc:90,
-  pay:120,perParcel:8,blimpPay:40,bridgePay:30,landPay:[0,0,10,30],par:300};
+  droneR:4.6,podR:7.4,droneHp:3,podHp:20,w1:19,w2:10,w1Spd:24,w2Spd:37,blimpSpd:6,safePeople:150,safeNpc:90,
+  pay:120,perParcel:4,blimpPay:40,bridgePay:30,landPay:[0,0,10,30],par:300};
 /* the built-up area: the whole map but the south-east meadow, with a margin (the gun says no over any of it) */
 const BUILT=[{x0:-40,z0:-40,x1:504,z1:200},{x0:-40,z0:140,x1:324,z1:344}];
 const inBuilt=(x,z)=>BUILT.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1);
-const W1C={x:294,z:600,R:170},W2Z={x0:80,x1:720,z0:-700,z1:-110},BLIMP0={x:294,z:-640,y:85},BLIMP_STOP=-1060;
+const W1C={x:294,z:600,R:170},W2Z={x0:80,x1:720,z0:-700,z1:-110},BLIMP0={x:294,z:-640,y:125},BLIMP_STOP=-1060;
 const RWY={z:237,x0:12,x1:276};
 const TD=255,SLOPE=.06;/* touchdown aim point and the glide slope (about 3.4 degrees) */
 const RINGS=[{x:950,y:46},{x:700,y:31},{x:480,y:17}];
@@ -54,6 +54,11 @@ const LINES={
   bridge:["DAD-1 just followed a drone under the High Bridge. I've filed it under 'things I did not see'.","Under the bridge! Doug owes me five dollars."],
   blimp:["There it is. The blimp. It's... it's somehow worse in person.","Tower: three engine pods. Pop the pods and it comes down slow. Nobody in the gondola gets a scratch. That's the deal."],
   peanuts:["They're throwing packing peanuts at you. That's... that's just rude.","Peanuts on the canopy! Wipers. We don't have wipers.","Junk mail on the windshield. Pre-approved for a credit card."],
+  esc:{3:['Tower',"Three down. The rest are still doing the conga. They're having a better day than me."],6:['Pirate radio',"Uh, boss? The jet is shooting the merchandise."],
+    9:['Tower',"Nine. A grill just floated past my window on a parachute. I'm not putting that in the log."],12:['Pirate radio',"Who brings a JET to a porch?"],
+    15:['Tower',"Fifteen. I've stopped asking where the trampolines are coming from."],19:['Tower',"That's the smiley face gone. It smiled right up to the end. Good for it."],
+    22:['Pirate radio',"Take the gnome and abort! ABORT!"],25:['Tower',"Twenty-five. Ground crew has run out of places to put the flamingos."],29:['Tower',"That's every drone. Every grill, gnome and porch swing accounted for. Tower is going to lie down."]},
+  deflate:"Oh no. Oh, it's doing the balloon thing. It's doing the BALLOON thing.",flop:"And... belly flop. Ten out of ten from the Tower judges.",
   pod:["One pod down. It's listing like my uncle at a wedding.","Two down. It's going nowhere. Slowly.","That's the last pod. Gun's locked, DAD-1. Let it settle."],
   raft:[["Blimp crew","We'd like to file a complaint."],["Blimp crew","This raft is SMALLER than the brochure."],["Tower","Coast guard's on the way. They're bringing the parcels back by van. The parcels, not you."]],
   home:["Tower: nice work. Come on home. Runway two-seven, from the east. Follow the rings, the jet does the hard part.","Gun's cold. Come home the long way: east of town, then the rings."],
@@ -90,24 +95,47 @@ function meshes(){if(MESH)return MESH;const T=THREE,B=(w,h,d)=>new T.BoxGeometry
     ...[[1,1],[1,-1],[-1,1],[-1,-1]].flatMap(([sx,sz])=>[[Cy(.12,.4,8),M4(sx*1.48,.2,sz*1.48),'#222'],[Cy(.95,.05,18),M4(sx*1.48,.42,sz*1.48),'#1b1d20']]),
     [Cy(.05,1.1,6),M4(0,-.75,0),'#888'],[B(.5,.06,.5),M4(0,-1.3,0),'#666'],[B(.3,.3,.06),M4(.76,.05,0),'#ff3a2a']]);
   const parcel=merge([[B(1.3,1,1.3),null,'#b98a58'],[B(1.32,.18,.2),M4(0,.3,0),'#e6d9b8'],[B(.2,1.02,1.32),null,'#d9c79c']]);
+  /* the silly cargo the swarm is hauling off Maple Heights porches (each one geometry, shared by every drone carrying it) */
+  const S_=(r,ws,hs,p0,pl)=>new T.SphereGeometry(r,ws||12,hs||8,0,Math.PI*2,p0||0,pl||Math.PI),Cn=(r,h,s)=>new T.ConeGeometry(r,h,s||10);
+  const cargo={parcel,
+    grill:merge([[S_(.85,14,8,Math.PI/2,Math.PI/2),null,'#1d1f22'],[S_(.86,14,6,0,Math.PI/2),M4(0,.05,0),'#262a2e'],[B(.5,.1,.14),M4(0,.92,0),'#c0392b'],
+      ...[0,2.1,4.2].map(a=>[Cy(.05,1.3,6),M4(Math.cos(a)*.5,-1.05,Math.sin(a)*.5,Math.cos(a)*.25,0,-Math.sin(a)*.25),'#55585c']),[Cy(.18,.12,10),M4(.3,-1.7,0),'#333']]),
+    trampoline:merge([[Cy(1.9,.14,24),null,'#2f6fd0'],[Cy(1.6,.16,24),null,'#111'],...[[1,1],[1,-1],[-1,1],[-1,-1]].map(([x,z])=>[Cy(.05,1,6),M4(x*1.3,-.55,z*1.3),'#999'])]),
+    gnome:merge([[Cy(.45,.9,10),M4(0,-.2,0),'#2b5fa8'],[S_(.32),M4(0,.45,0),'#f0c8a0'],[Cn(.3,.55,10),M4(0,.22,.18,.5,0,0),'#f2f2f2'],[Cn(.36,.9,10),M4(0,.95,0),'#d6302b'],[B(.6,.18,.4),M4(0,-.7,0),'#3b2a1e']]),
+    mailbox:merge([[B(.16,1.8,.16),M4(0,-.6,0),'#6b4a2e'],[B(.6,.55,1.1),M4(0,.5,0),'#3d5f9a'],[Cy(.3,1.1,12),M4(0,.78,0,Math.PI/2,0,0),'#3d5f9a'],[B(.05,.35,.12),M4(.33,.85,.3),'#e23a2a']]),
+    flamingo:merge([[S_(.7,14,10),M4(0,0,0,0,0,0,1.5,1,1),'#ff7fb0'],[Cy(.14,1.3,8),M4(.85,.7,0,0,0,-.35),'#ff7fb0'],[S_(.28),M4(1.1,1.35,0),'#ff7fb0'],[Cn(.1,.35,8),M4(1.38,1.3,0,0,0,-1.8),'#222'],
+      [Cy(.04,1.1,6),M4(-.1,-1,0),'#ff7fb0'],[Cy(.04,1.1,6),M4(.15,-1,0),'#ff7fb0']]),
+    swing:merge([[B(2.4,.12,.8),null,'#f4f1ea'],[B(2.4,.7,.1),M4(0,.38,-.38),'#f4f1ea'],[B(.1,.4,.8),M4(-1.2,.2,0),'#f4f1ea'],[B(.1,.4,.8),M4(1.2,.2,0),'#f4f1ea'],
+      [Cy(.02,1.6,4),M4(-1.1,.85,0),'#777'],[Cy(.02,1.6,4),M4(1.1,.85,0),'#777'],[B(2.6,.1,.1),M4(0,1.65,0),'#8a6a4a']])};
+  const CARGO=['parcel','grill','trampoline','gnome','mailbox','flamingo','swing'];
+  /* packing-peanut confetti: one Points cloud, pooled (one draw call for every burst) */
+  const PEAN=320,pg=new T.BufferGeometry(),pp=new Float32Array(PEAN*3).fill(-9999);pg.setAttribute('position',new T.BufferAttribute(pp,3));
+  const pm=own(new T.PointsMaterial({color:new T.Color('#fbf6e6'),size:.9,sizeAttenuation:true,transparent:true,opacity:.95,depthWrite:false}),R.mat);
   const chute=merge([[new T.ConeGeometry(1.6,.9,10,1,true),M4(0,2.6,0),'#f2efe6'],[new T.CylinderGeometry(.02,.02,2.2,4),M4(.6,1.4,0,0,0,.25),'#555'],[new T.CylinderGeometry(.02,.02,2.2,4),M4(-.6,1.4,0,0,0,-.25),'#555']]);
   const vc=own(new T.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:.2}),R.mat),vcs=own(new T.MeshStandardMaterial({vertexColors:true,roughness:.9,side:T.DoubleSide}),R.mat);
   const tracerG=new T.BoxGeometry(.22,.22,12);tracerG.translate(0,0,-6);
   const tracerM=own(new T.MeshBasicMaterial({color:new T.Color(4,2.6,1.1),transparent:true,opacity:.95,blending:T.AdditiveBlending,depthWrite:false,toneMapped:false}),R.mat);
   const ringG=new T.TorusGeometry(26,1.3,8,48),ringM=own(new T.MeshBasicMaterial({color:new T.Color(.5,2.2,1),transparent:true,opacity:.75,depthWrite:false,toneMapped:false}),R.mat);
   const ringM2=own(new T.MeshBasicMaterial({color:new T.Color(.55,.6,.6),transparent:true,opacity:.35,depthWrite:false}),R.mat);
-  for(const g of[frame,parcel,chute,tracerG,ringG])own(g,R.geo);
-  return MESH={frame,parcel,chute,vc,vcs,tracerG,tracerM,ringG,ringM,ringM2}}
-function droneMesh(){const m=meshes(),T=THREE,g=new T.Group();const f=new T.Mesh(m.frame,m.vc);f.scale.setScalar(2.1);g.add(f);const p=new T.Mesh(m.parcel,m.vc);p.scale.setScalar(1.5);p.position.y=-3.6;g.add(p);g.userData.parcel=p;
+  for(const g of[frame,chute,tracerG,ringG,pg,...Object.values(cargo)])own(g,R.geo);
+  return MESH={frame,parcel,cargo,CARGO,chute,vc,vcs,tracerG,tracerM,ringG,ringM,ringM2,pean:{g:pg,m:pm,n:PEAN,v:new Float32Array(PEAN*3),t:new Float32Array(PEAN),k:0,pts:null}}}
+function droneMesh(kind){const m=meshes(),T=THREE,g=new T.Group();const f=new T.Mesh(m.frame,m.vc);f.scale.setScalar(2.1);g.add(f);const p=new T.Mesh(m.cargo[kind]||m.parcel,m.vc);p.scale.setScalar(1.5);p.position.y=-4;g.add(p);g.userData.parcel=p;
   g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.userData.noBatch=true}});return add(g)}
-function parcelChute(){const m=meshes(),T=THREE,g=new T.Group();g.add(new T.Mesh(m.parcel,m.vc));g.add(new T.Mesh(m.chute,m.vcs));return add(g)}
+function parcelChute(kind){const m=meshes(),T=THREE,g=new T.Group();const c=new T.Mesh(m.cargo[kind]||m.parcel,m.vc);c.position.y=kind&&kind!=='parcel'?-.6:0;g.add(c);const ch=new T.Mesh(m.chute,m.vcs);if(kind&&kind!=='parcel')ch.scale.setScalar(1.5);g.add(ch);return add(g)}
+/* confetti burst: n packing peanuts out of a point */
+function peanuts(p,n,spd){const P_=meshes().pean;if(!P_.pts){P_.pts=new THREE.Points(P_.g,P_.m);P_.pts.frustumCulled=false;P_.pts.renderOrder=5;add(P_.pts)}const a=P_.g.attributes.position.array;
+  for(let i=0;i<n;i++){const k=P_.k=(P_.k+1)%P_.n;a[k*3]=p.x;a[k*3+1]=p.y;a[k*3+2]=p.z;const th=Math.random()*6.283,ph=Math.random()*3.1416,s=(spd||14)*(.4+Math.random()*.8);
+    P_.v[k*3]=Math.sin(ph)*Math.cos(th)*s;P_.v[k*3+1]=Math.cos(ph)*s*.7+4;P_.v[k*3+2]=Math.sin(ph)*Math.sin(th)*s;P_.t[k]=2.2+Math.random()}P_.g.attributes.position.needsUpdate=true}
+function peanutTick(dt){const m=MESH;if(!m||!m.pean.pts)return;const P_=m.pean,a=P_.g.attributes.position.array;let any=false;
+  for(let k=0;k<P_.n;k++){if(P_.t[k]<=0)continue;any=true;P_.t[k]-=dt;if(P_.t[k]<=0){a[k*3+1]=-9999;continue}const d=Math.max(0,1-dt*1.8);P_.v[k*3]*=d;P_.v[k*3+2]*=d;P_.v[k*3+1]=P_.v[k*3+1]*d-6*dt;
+    a[k*3]+=P_.v[k*3]*dt;a[k*3+1]+=P_.v[k*3+1]*dt;a[k*3+2]+=P_.v[k*3+2]*dt}if(any)P_.g.attributes.position.needsUpdate=true}
 /* the blimp: a lumpy grey-green envelope, a gondola, four fins, three engine pods (the targets), a banner with generic markings */
 function blimpMesh(){const T=THREE,g=new T.Group();
   const env=new T.Mesh(own(new T.SphereGeometry(1,28,16),R.geo),own(new T.MeshStandardMaterial({color:lin('#8e9784'),roughness:.85}),R.mat));env.scale.set(9,9,31);g.add(env);
   const patch=new T.Mesh(own(new T.SphereGeometry(1,10,8),R.geo),own(new T.MeshStandardMaterial({color:lin('#a59b7a'),roughness:.9}),R.mat));patch.scale.set(3.4,2.4,4);patch.position.set(-6.9,3.2,-6);g.add(patch);/* a patch. Duct tape, probably */
-  const tex=canvasTex(1024,192,(x,w,h)=>{x.fillStyle='#efe6c8';x.fillRect(0,0,w,h);x.fillStyle='#3b2f2a';x.font='900 74px "Arial Narrow",Arial';x.textAlign='center';x.fillText('TOTALLY LEGIT DELIVERIES',w/2,92);
-    x.font='700 40px Arial';x.fillText('NO RETURNS · NO REFUNDS · NO EYE CONTACT',w/2,156)});
-  const bm=own(new T.MeshStandardMaterial({map:tex,roughness:.8,side:T.DoubleSide}),R.mat),bg=own(new T.PlaneGeometry(34,6.4),R.geo);
+  const tex=canvasTex(2048,384,(x,w,h)=>{x.fillStyle='#efe6c8';x.fillRect(0,0,w,h);x.fillStyle='#c0392b';x.fillRect(0,0,w,26);x.fillRect(0,h-26,w,26);x.fillStyle='#3b2f2a';x.font='900 150px "Arial Narrow",Arial';x.textAlign='center';x.fillText('TOTALLY LEGIT DELIVERIES',w/2,190);
+    x.font='700 74px Arial';x.fillText('WE DELIVER* · *TO OURSELVES',w/2,300)});
+  const bm=own(new T.MeshStandardMaterial({map:tex,roughness:.8,side:T.DoubleSide}),R.mat),bg=own(new T.PlaneGeometry(40,7.5),R.geo);
   for(const s of[-1,1]){const b=new T.Mesh(bg,bm);b.position.set(s*9.06,0,1);b.rotation.y=s*Math.PI/2;b.scale.x=1;g.add(b)}
   const dark=own(new T.MeshStandardMaterial({color:lin('#3d4045'),roughness:.6,metalness:.3}),R.mat),bx=own(new T.BoxGeometry(1,1,1),R.geo);
   const gon=new T.Mesh(bx,own(new T.MeshStandardMaterial({color:lin('#c9c2ad'),roughness:.7}),R.mat));gon.scale.set(4.2,2.6,11);gon.position.set(0,-10.2,-2);g.add(gon);
@@ -119,6 +147,7 @@ function blimpMesh(){const T=THREE,g=new T.Group();
   const pods=[];for(const[x,y,z]of[[-12.5,-3,4],[12.5,-3,4],[0,10.4,23]]){const p=new T.Group();p.position.set(x,y,z);const body=new T.Mesh(podG,podM);p.add(body);const pr=new T.Mesh(propG,propM);pr.position.z=2.5;p.add(pr);
     if(y<0){const st=new T.Mesh(bx,dark);st.scale.set(Math.abs(x)-8.5,.4,.8);st.position.set(-Math.sign(x)*(Math.abs(x)-8.5)/2-Math.sign(x)*1.2,0,0);p.add(st)}else{const st=new T.Mesh(bx,dark);st.scale.set(.5,2.2,.8);st.position.y=-1.6;p.add(st)}
     g.add(p);pods.push({g:p,prop:pr,hp:K.podHp,down:false,smokeT:0})}
+  g.scale.setScalar(2.3);/* far too big, on purpose: about 140 m nose to tail */
   g.traverse(o=>{if(o.isMesh){o.castShadow=false;o.userData.noBatch=true}});add(g);return{g,env,pods,gon}}
 function raftMesh(){const T=THREE,g=new T.Group();const tg=own(new T.TorusGeometry(2.2,.55,8,20),R.geo);tg.rotateX(Math.PI/2);
   g.add(new T.Mesh(tg,own(new T.MeshStandardMaterial({color:lin('#f06a22'),roughness:.6}),R.mat)));const fl=new T.Mesh(own(new T.CircleGeometry(2,16),R.geo),own(new T.MeshStandardMaterial({color:lin('#3b3f44'),roughness:.9}),R.mat));fl.rotation.x=-Math.PI/2;fl.position.y=-.2;g.add(fl);return add(g)}
@@ -144,28 +173,43 @@ function onHit(M,tg,at){tone(1300,900,.05,.05);M.hits=(M.hits|0)+1;
   puff(at,1.4,'spark',.25);
   if(tg.kind==='drone'){const d=tg.o;d.hp--;if(d.hp<=0)downDrone(M,d)}
   else{const pd=tg.o;pd.hp--;if(pd.hp<=0&&!pd.down)downPod(M,pd)}}
-function downDrone(M,d){const a=A();d.st='fall';d.t=0;M.kills++;if(d.parcel){M.parcels++;const c=parcelChute();c.position.copy(d.p).add(new THREE.Vector3(0,-3.6,0));c.scale.setScalar(1.5);M.chutes.push({g:c,t:0,v:d.v.clone().multiplyScalar(.25)})}
+function downDrone(M,d){const a=A();d.st='fall';d.t=0;M.kills++;
+  if(d.parcel){M.parcels++;/* the cargo on its own chute, and the parcels it had stuffed in the frame raining down on little ones */
+    chute(M,d.cargo,d.p.clone().add(new THREE.Vector3(0,-4,0)),d.v,1.5);for(let k=0;k<3;k++)chute(M,'parcel',d.p.clone().add(new THREE.Vector3((Math.random()-.5)*6,-1,(Math.random()-.5)*6)),d.v,.7)}
   if(d.mesh.userData.parcel)d.mesh.userData.parcel.visible=false;
-  pop(d.p);tone(320,120,.25,.12);
-  if(M.kills===1||Math.random()<.45)say('Tower',pick(LINES.kill));a.feed('Parcel recovered','trust')}
+  pop(d.p);peanuts(d.p,46,16);tone(320,120,.25,.12);tone(900,1800,.12,.05);
+  const esc=LINES.esc[M.kills];if(esc)say(esc[0],esc[1],true);else if(M.kills===1||Math.random()<.3)say('Tower',pick(LINES.kill));a.feed(CARGO_NAME[d.cargo]+' recovered','trust')}
+const CARGO_NAME={parcel:'Parcel',grill:'A grill',trampoline:'A trampoline',gnome:'A garden gnome',mailbox:'A whole mailbox',flamingo:'An inflatable flamingo',swing:'A porch swing'};
+function chute(M,kind,p,v,sc){if(M.chutes.length>=40){const o=M.chutes.shift();o.g.visible=false;if(o.g.parent)o.g.parent.remove(o.g)}const c=parcelChute(kind);c.position.copy(p);c.scale.setScalar(sc);
+  M.chutes.push({g:c,t:0,sc,v:v.clone().multiplyScalar(.25).add(new THREE.Vector3((Math.random()-.5)*4,2,(Math.random()-.5)*4))})}
 function downPod(M,pd){const a=A(),B=M.blimp;pd.down=true;pd.prop.visible=false;const n=B.pods.filter(p=>p.down).length;
-  pop(pd.g.getWorldPosition(new THREE.Vector3()),true);tone(200,60,.5,.16);say('Tower',LINES.pod[n-1],true);a.feed('Engine pod '+n+' of 3 down','info');
-  if(n>=3){B.st='sink';B.t=0;M.gunLock=true;trigger(M,false)}}
+  pop(pd.g.getWorldPosition(new THREE.Vector3()),true);tone(200,60,.5,.16);say('Tower',LINES.pod[n-1],true);a.feed('Engine pod '+n+' of 3 down','info');B.spitT=Math.min(B.spitT,1);
+  if(n>=3){B.st='deflate';B.t=0;B.h=0;B.vel=new THREE.Vector3(0,0,-30);B.wT=0;B.sT=0;M.gunLock=true;trigger(M,false);peanuts(B.p,120,26);setTimeout(()=>say('Tower',LINES.deflate,true),900)}}
 
 /* wave 1: a loose gaggle circling over the river valley south of town, each with a parcel */
-function spawnWave1(M){M.drones=M.drones.filter(d=>d.st!=='fly');for(let i=0;i<K.w1;i++){const th=i*.42,R_=W1C.R+(i%3-1)*26,y=80+(i%4)*9;
-    const d={w:1,i,th,R:R_,y0:y,p:new THREE.Vector3(W1C.x+Math.cos(th)*R_,y,W1C.z+Math.sin(th)*R_),v:new THREE.Vector3(),hp:K.droneHp,parcel:true,st:'fly',t:0,mesh:droneMesh(),ph:Math.random()*6};M.drones.push(d)}}
+/* wave 1: eighteen drones in three silly formations over the river valley south of the post: a conga line round the circle, an arrow
+   flying the other way round, and a smiley face hanging in the sky (it turns slowly, so it smiles at everyone) */
+const FORM=[...[0,1,2,3,4,5].map(i=>({f:'conga',k:i})),...[[0,0],[-14,-12],[-14,12],[-28,-24],[-28,24],[-40,0]].map(([a,c],i)=>({f:'arrow',k:i,a,c})),
+  ...[[-16,14],[16,14],[-22,-4],[-12,-14],[0,-18],[12,-14],[22,-4]].map(([x,y],i)=>({f:'smile',k:i,x,y}))];
+function spawnWave1(M){M.drones=M.drones.filter(d=>d.st!=='fly');const C=meshes().CARGO;M.w1t=0;for(let i=0;i<K.w1;i++){const fm=FORM[i%FORM.length];
+    const d={w:1,i,fm,p:new THREE.Vector3(W1C.x,90,W1C.z),v:new THREE.Vector3(),hp:K.droneHp,cargo:C[i%C.length],parcel:true,st:'fly',t:0,ph:Math.random()*6};d.mesh=droneMesh(d.cargo);w1Pos(d,0);d.mesh.position.copy(d.p);M.drones.push(d)}}
+function w1Pos(d,T_){const fm=d.fm,R0=W1C.R,w=K.w1Spd/R0;
+  if(fm.f==='conga'){const th=T_*w-fm.k*.14;d.p.set(W1C.x+Math.cos(th)*R0,82+Math.sin(T_*1.8-fm.k*.9)*5,W1C.z+Math.sin(th)*R0)}/* a conga line: a hop each, in turn */
+  else if(fm.f==='arrow'){const th=-T_*w*.85+Math.PI,cx=W1C.x+Math.cos(th)*(R0+40),cz=W1C.z+Math.sin(th)*(R0+40),tx=Math.sin(th),tz=-Math.cos(th),rx=Math.cos(th),rz=Math.sin(th);
+    d.p.set(cx+tx*fm.a+rx*fm.c,100+Math.sin(T_*.6)*3,cz+tz*fm.a+rz*fm.c)}
+  else{const yaw=T_*.25,cx=W1C.x,cz=W1C.z-30;d.p.set(cx+Math.cos(yaw)*fm.x,118+fm.y+Math.sin(T_*.9)*2,cz+Math.sin(yaw)*fm.x)}}
 /* wave 2: north of town; they cruise toward the blimp, scatter when DAD-1 comes, two run under the High Bridge */
-function spawnWave2(M){M.drones=M.drones.filter(d=>d.st!=='fly');for(let i=0;i<K.w2;i++){const runner=i<2;
-    const p=runner?new THREE.Vector3(294+(i?6:-6),45,-215-i*14):new THREE.Vector3(200+i*70,70+i*8,-260-i*30);
-    const d={w:2,i,runner,path:runner?[[294,40,-170],[294,11,-105],[294+(i?2:-2),7.5,-64],[294,9,-34],[350+i*12,30,-16],[450+i*20,62,-150]]:null,k:0,
-      p,v:new THREE.Vector3(0,0,-K.w2Spd*.6),hp:K.droneHp,parcel:true,st:'fly',t:0,mesh:droneMesh(),ph:Math.random()*6,wait:true,pickT:0,dir:new THREE.Vector3(0,0,-1)};M.drones.push(d)}}
-function droneTick(M,dt,jp){const tmp=new THREE.Vector3();
+function spawnWave2(M){M.drones=M.drones.filter(d=>d.st!=='fly');const C=meshes().CARGO;for(let i=0;i<K.w2;i++){const runner=i<2;
+    const p=runner?new THREE.Vector3(294+(i?6:-6),45,-215-i*14):new THREE.Vector3(120+(i%5)*120,62+(i%4)*12,-250-Math.floor(i/5)*90);
+    /* the two runners dive under the High Bridge southbound, pull a loop over the deck and run north again over the river (catchable there) */
+    const d={w:2,i,runner,cargo:C[(i+3)%C.length],path:runner?[[294,40,-170],[294,11,-105],[294+(i?2:-2),7.5,-64],[294,9,-47],[298,30,-44],[304,46,-80],[310,52,-170],[330+i*30,58,-300]]:null,k:0,
+      p,v:new THREE.Vector3(0,0,-K.w2Spd*.6),hp:K.droneHp,parcel:true,st:'fly',t:0,mesh:droneMesh(C[(i+3)%C.length]),ph:Math.random()*6,wait:true,pickT:0,dir:new THREE.Vector3(0,0,-1)};M.drones.push(d)}}
+function droneTick(M,dt,jp){const tmp=new THREE.Vector3();M.w1t=(M.w1t||0)+dt;
   for(const d of M.drones){d.t+=dt;
     if(d.st==='fall'){d.v.y-=9.8*dt;d.p.addScaledVector(d.v,dt);d.mesh.rotation.x+=dt*5;d.mesh.rotation.z+=dt*3.4;d.mesh.position.copy(d.p);
       if(d.t>1.3){d.st='gone';d.mesh.visible=false;pop(d.p)}continue}/* breaks up in the air: nothing reaches the ground */
     if(d.st!=='fly')continue;const old=tmp.copy(d.p);
-    if(d.w===1){const w=K.w1Spd/d.R;d.th+=w*dt;const bob=Math.sin(d.t*.7+d.ph)*6;d.p.set(W1C.x+Math.cos(d.th)*d.R,d.y0+bob,W1C.z+Math.sin(d.th)*d.R)}
+    if(d.w===1){w1Pos(d,M.w1t)}
     else{const near=jp&&jp.distanceTo(d.p)<620;if(near&&d.wait){d.wait=false;if(d.runner&&!M.said.runner){M.said.runner=1;say('Tower',LINES.runner,true)}}
       let want;if(d.wait)want=new THREE.Vector3(0,0,-1);
       else if(d.runner&&d.k<d.path.length){const q=d.path[d.k];want=new THREE.Vector3(q[0]-d.p.x,q[1]-d.p.y,q[2]-d.p.z);if(want.length()<9)d.k++;want.normalize()}
@@ -178,18 +222,25 @@ function droneTick(M,dt,jp){const tmp=new THREE.Vector3();
     d.mesh.position.copy(d.p);d.mesh.rotation.set(clamp(-d.v.z*.012,-.4,.4),Math.sin(d.t*.5+d.ph)*.3,clamp(d.v.x*.012,-.4,.4))}}
 function chuteTick(M,dt){for(let i=M.chutes.length-1;i>=0;i--){const c=M.chutes[i];c.t+=dt;c.v.multiplyScalar(Math.max(0,1-dt*1.5));c.v.y=Math.max(c.v.y-9.8*dt,-4.5);c.g.position.addScaledVector(c.v,dt);c.g.rotation.y+=dt*.6;
     /* collected on the way down: after 9 s it shrinks away, still in the air (a parcel never lands on anybody) */
-    if(c.t>9){const s=Math.max(0,1-(c.t-9)/1.2);c.g.scale.setScalar(s*1.5);if(s<=0){c.g.visible=false;M.chutes.splice(i,1)}}}}
+    if(c.t>9){const s=Math.max(0,1-(c.t-9)/1.2);c.g.scale.setScalar(s*(c.sc||1.5));if(s<=0){c.g.visible=false;M.chutes.splice(i,1)}}}}
 /* the blimp: north up the river at a walking pace, spits packing peanuts at a jet behind it; pods down: it settles into the river */
 function spawnBlimp(M){const m=blimpMesh();M.blimp={...m,st:'fly',p:new THREE.Vector3(BLIMP0.x,BLIMP0.y,BLIMP0.z),v:new THREE.Vector3(0,0,-K.blimpSpd),t:0,spitT:4};m.g.position.copy(M.blimp.p)}
 function blimpTick(M,dt,jp){const B=M.blimp;if(!B)return;B.t+=dt;
   if(B.st==='fly'){const n=B.pods.filter(p=>!p.down).length;const spd=K.blimpSpd*(n/3);B.v.set(0,0,B.p.z>BLIMP_STOP?-spd:0);B.p.addScaledVector(B.v,dt);B.g.position.copy(B.p);B.g.rotation.z=Math.sin(B.t*.4)*.03+(B.pods[0].down?-.07:0)+(B.pods[1].down?.07:0);
     for(const pd of B.pods){if(!pd.down)pd.prop.rotation.z+=dt*24;else{pd.smokeT-=dt;if(pd.smokeT<=0){pd.smokeT=.7;puff(pd.g.getWorldPosition(new THREE.Vector3()),3.2,'smoke',1.6)}}}
     /* packing peanuts: a jet close behind it gets a smeared canopy for a moment (harmless) */
-    B.spitT-=dt;if(jp&&B.spitT<=0&&jp.distanceTo(B.p)<170&&jp.z>B.p.z+10){B.spitT=7;smear(2.6);say('Tower',pick(LINES.peanuts),true);tone(500,240,.3,.06)}}
-  else if(B.st==='sink'){B.p.y=Math.max(3.5,B.p.y-dt*4.2);B.g.position.copy(B.p);B.g.rotation.x=Math.min(.08,B.g.rotation.x+dt*.02);
-    if(B.p.y<=3.5){B.st='down';B.t=0;B.env.scale.y=6.5;raft(M)}}
-  else if(B.st==='down'){B.g.position.y=3.5+Math.sin(B.t*.8)*.2}}
-function raft(M){const a=A(),B=M.blimp,r=raftMesh();r.position.set(B.p.x+14,.1,B.p.z-6);M.raft={g:r,crew:[]};
+    B.spitT-=dt;if(jp&&B.spitT<=0&&jp.distanceTo(B.p)<330&&jp.z>B.p.z+30){B.spitT=7;smear(2.6);peanuts(B.p.clone().add(new THREE.Vector3(0,0,70)),60,22);say('Tower',pick(LINES.peanuts),true);tone(500,240,.3,.06)}}
+  /* the third pod: it deflates and whistles round the sky in loops like a let-go balloon, then belly-flops into the river */
+  else if(B.st==='deflate'){const T_=B.t;B.h+=dt*(1.6+T_*.15);const sp=46;B.vel.set(Math.sin(B.h)*sp,Math.sin(T_*2.1)*16-1.5,Math.cos(B.h)*sp);B.vel.x+=(294-B.p.x)*.25;
+    B.p.addScaledVector(B.vel,dt);B.p.y=Math.max(70,Math.min(170,B.p.y));B.g.position.copy(B.p);B.g.lookAt(B.p.x-B.vel.x,B.p.y-B.vel.y,B.p.z-B.vel.z);B.g.rotateZ(Math.sin(T_*5)*.5+T_*1.4);
+    const k=Math.min(1,T_/6);B.env.scale.set(9-3.5*k+Math.sin(T_*13)*.4,9-5*k+Math.cos(T_*11)*.4,31-9*k);
+    B.wT-=dt;if(B.wT<=0){B.wT=.3;tone(1500-k*900,1300-k*900,.28,.05)}B.sT-=dt;if(B.sT<=0){B.sT=.1;puff(B.p.clone(),10,'smoke',1.3);if(Math.random()<.4)peanuts(B.p,8,8)}
+    if(T_>6.5){B.st='flop';B.t=0;say('Tower',LINES.flop,true)}}
+  else if(B.st==='flop'){B.p.x+=(294-B.p.x)*Math.min(1,dt*1.5);B.p.y-=dt*(28+B.t*20);B.g.position.copy(B.p);B.g.rotation.set(0,0,0);B.g.rotateX(.12);
+    if(B.p.y<=5){B.p.y=4;B.st='down';B.t=0;B.env.scale.set(7,3.2,23);B.g.position.copy(B.p);
+      for(let i=0;i<6;i++)puff(B.p.clone().add(new THREE.Vector3((Math.random()-.5)*90,2,(Math.random()-.5)*120)),30+Math.random()*25,'water',2.2);peanuts(B.p,160,30);tone(90,40,.8,.2);raft(M)}}
+  else if(B.st==='down'){B.g.position.y=4+Math.sin(B.t*.8)*.3}}
+function raft(M){const a=A(),B=M.blimp,r=raftMesh();r.position.set(B.p.x+46,.1,B.p.z-20);M.raft={g:r,crew:[]};
   /* two of the blimp's crew in the raft: the mixed enemy pool (no single look), never a target (the gun is locked) */
   const looks=[{shirt:'#4a3f5a',pants:'#3a4150',hood:1,shoes:'#111'},{shirt:'#52524f',pants:'#2a2a2a',shoes:'#c0392b'}];
   for(let i=0;i<2;i++){let d=null;try{d=a.makeDude(looks[i])}catch(_){d=null}if(!d)continue;d.root.position.set(r.position.x+(i?.9:-.9),-.35,r.position.z);d.root.rotation.y=i?2.4:-.6;add(d.root);M.raft.crew.push(d)}
@@ -229,12 +280,12 @@ function pop(p,big){puff(p,big?7:4.5,'fire',.45);puff(p,big?9:6,'smoke',1.4);if(
 /* the job's own little effects pool (sparks, a fireball flash, a grey puff): a few billboards, no dependency on the game's FX budget */
 const PF={list:[]};
 function puffMats(){const m=meshes();if(m.puff)return m.puff;const T=THREE,g=own(new T.PlaneGeometry(1,1),R.geo);
-  return m.puff={g,mats:{spark:new T.Color(4,3,1.6),fire:new T.Color(3.2,1.5,.5),smoke:new T.Color(.42,.42,.44)}},m.puff}
+  return m.puff={g,mats:{spark:new T.Color(4,3,1.6),fire:new T.Color(3.2,1.5,.5),smoke:new T.Color(.42,.42,.44),water:new T.Color(.85,.92,.96)}},m.puff}
 function puff(p,size,kind,life){const a=A(),P_=puffMats();let f=PF.list.find(x=>!x.on);if(!f){if(PF.list.length>=40)return;const m=new THREE.Mesh(P_.g,null);m.frustumCulled=false;m.renderOrder=5;add(m);f={m,on:false,mats:{}};PF.list.push(f)}
-  if(!f.mats[kind]){f.mats[kind]=own(new THREE.MeshBasicMaterial({color:P_.mats[kind],transparent:true,depthWrite:false,blending:kind==='smoke'?THREE.NormalBlending:THREE.AdditiveBlending,toneMapped:false,side:THREE.DoubleSide}),R.mat)}
+  if(!f.mats[kind]){f.mats[kind]=own(new THREE.MeshBasicMaterial({color:P_.mats[kind],transparent:true,depthWrite:false,blending:kind==='smoke'||kind==='water'?THREE.NormalBlending:THREE.AdditiveBlending,toneMapped:false,side:THREE.DoubleSide}),R.mat)}
   f.m.material=f.mats[kind];f.on=true;f.t=0;f.life=life;f.size=size;f.kind=kind;f.m.position.copy(p);f.m.visible=true;f.m.scale.setScalar(size*.3)}
 function puffTick(dt){const cam=A().camera;for(const f of PF.list){if(!f.on)continue;f.t+=dt;const k=f.t/f.life;if(k>=1){f.on=false;f.m.visible=false;continue}
-    f.m.quaternion.copy(cam.quaternion);f.m.scale.setScalar(f.size*(.3+k*(f.kind==='smoke'?1.4:.9)));f.m.material.opacity=f.kind==='smoke'?.75*(1-k):1-k*k;if(f.kind==='smoke')f.m.position.y+=dt*2}}
+    f.m.quaternion.copy(cam.quaternion);f.m.scale.setScalar(f.size*(.3+k*(f.kind==='smoke'||f.kind==='water'?1.4:.9)));const soft=f.kind==='smoke'||f.kind==='water';f.m.material.opacity=soft?.75*(1-k):1-k*k;if(soft)f.m.position.y+=dt*(f.kind==='water'?6:2)}}
 const say=(who,t,front)=>{try{A().radio(who,t,front)}catch(_){}};
 /* only on a running audio context: a suspended one (no gesture yet, a headless test) never ends scheduled oscillators, so they would pile up */
 function tone(f,to,d,g){try{const Au=HT.Audio;if(Au&&Au.ctx&&Au.ctx.state==='running')Au.tone({f,to,type:'square',d,gain:g})}catch(_){}}
@@ -291,18 +342,19 @@ function guidance(M){const F=JF();if(M.ph!=='home'||!F.on)return null;const x=F.
 let _q,_e,_v,_up;const tmps=()=>{if(!_q){_q=new THREE.Quaternion();_e=new THREE.Euler();_v=new THREE.Vector3();_up=new THREE.Vector3(0,1,0)}};
 function assist(M,dt){tmps();const F=JF(),a=A();if(M.ph!=='home'||!F||!F.on||!F.air)return;const x=F.pos.x,z=F.pos.z,alt=F.lastAlt||F.pos.y;
   const f=_v.set(1,0,0).applyQuaternion(F.q),hdg=Math.atan2(-f.x,-f.z),toW=wrap(hdg-Math.PI/2);
+  if(M.ga&&(alt>60||x<RWY.x0-150||x>RWY.x1+300))M.ga=false;if(M.ga)return;
   if(!(x>RWY.x0+20&&x<RWY.x1+700&&Math.abs(z-RWY.z)<90&&Math.abs(toW)<.75&&alt<140))return;M.assisted=true;
-  const handsOff=Math.abs(F.inp.r)<.3;
+  const handsOff=Math.abs(F.inp.r)<.3||alt<25;/* the last 25 m: the assist has it, whatever the stick says */
   /* heading: aim at a point on the centre line ahead */
   if(handsOff){const ahead=Math.max(60,(x-RWY.x1)*.5+40),want=Math.atan2(-(-ahead),-(RWY.z-z));const err=wrap(want-hdg);_q.setFromAxisAngle(_up,clamp(err,-1,1)*Math.min(1,dt*.9));F.q.premultiply(_q)}
   /* wings level below 60 m */
   if(alt<60){const u=new THREE.Vector3(0,1,0).applyQuaternion(F.q),r=new THREE.Vector3(0,0,1).applyQuaternion(F.q),bank=Math.atan2(-r.y,u.y);_q.setFromAxisAngle(f,-bank*Math.min(1,dt*(handsOff?2.5:1.2)));F.q.premultiply(_q)}
   /* glide: nose toward the path, never steeper than -7 degrees near the ground */
   const glide=Math.max(0,(x-TD)*SLOPE),pt=Math.asin(clamp(f.y,-1,1));let want=clamp((glide-alt)*.025-.06,-.22,.05);if(alt<8)want=Math.max(want,x<RWY.x1?-.07:-.05);if(alt<2.5)want=-.01;/* the flare */
-  if(Math.abs(F.inp.p)<.3||alt<12){const side=new THREE.Vector3(0,0,1).applyQuaternion(F.q);_q.setFromAxisAngle(side,(want-pt)*Math.min(1,dt*4.5));F.q.premultiply(_q)}
+  if(Math.abs(F.inp.p)<.3||alt<20){const side=new THREE.Vector3(0,0,1).applyQuaternion(F.q);_q.setFromAxisAngle(side,(want-pt)*Math.min(1,dt*4.5));F.q.premultiply(_q)}
   F.q.normalize();if(alt<70&&!F.gear){F.gear=1}if(alt<50&&F.thr>.3)F.thr=Math.max(.3,F.thr-dt*.3);if(alt<25)F.thr=Math.min(F.thr,.2);if(alt<5)F.thr=Math.min(F.thr,.1);
   /* out of runway and still floating: go around (full power, nose up), then come back round to the rings */
-  if(x<RWY.x0+70&&alt>1){M.ring=0;M.goAround=(M.goAround|0)+1;F.thr=1;say('Tower',"Go around, DAD-1! Power up, nose up. Come round and try the rings again.",true);_q.setFromAxisAngle(new THREE.Vector3(0,0,1).applyQuaternion(F.q),.25);F.q.premultiply(_q)}}
+  if(x<RWY.x0+70&&alt>1&&!M.ga){M.ga=true;M.ring=0;M.goAround=(M.goAround|0)+1;F.thr=1;F.gear=0;say('Tower',"Go around, DAD-1! Power up, nose up. Come round and try the rings again.",true);_q.setFromAxisAngle(new THREE.Vector3(0,0,1).applyQuaternion(F.q),.25);F.q.premultiply(_q)}}
 
 /* ---------------- the job ---------------- */
 let END='';
@@ -315,7 +367,7 @@ J.register(ID,{
     unlock:{when:()=>{const s=A()&&A().SV();return!!(s&&s.base&&(s.base.visited||(s.base.jet&&s.base.jet.flights)))}},
     repeatable:true,pay:K.pay,par:K.par,winTrust:0,roam:true,order:85,
     stages:['takeoff','wave1','wave2','blimp','home'],stageLabels:{takeoff:'Take-off',wave1:'The drones',wave2:'The runners',blimp:'The blimp',home:'Home'},failPolicy:'escalate',
-    medals:['Finished','Ten parcels or more and a firm landing','Every parcel home, a smooth landing, under 5 minutes'],
+    medals:['Finished','22 drones or more and a firm landing','Every drone down, a smooth landing, under 5 minutes'],
     radio:[['Tower',LINES.board]],
     get endLine(){return END||LINES.end[1]}},
   start(M,o){const a=A();freeRes();TR.pool=[];TR.live=[];M.noCars=true;M.drones=[];M.chutes=[];M.kills=0;M.parcels=0;M.rounds=0;M.refusals=0;M.said={};M.ring=0;M.bridge=false;M.gunLock=false;
@@ -323,16 +375,19 @@ J.register(ID,{
     tracerPool();const e=JET()&&JET().job&&JET().job.ensure();if(e&&a.CV!==e){try{JET().home()}catch(_){}}
     if(G.claim)G.claim();G.claim=HT.Keys&&HT.Keys.claim?HT.Keys.claim('fire',(down)=>{const F=JF();if(!M||M.state!=='go'||!F||!F.on){if(!down)G.trig=false;return false}G.trig=!!down;return true}):null;
     M.crewHash=hpHash();
-    if(!o||!o.checkpoint)a.radio('Tower',"DAD-1 is on the apron by Hangar 2. Ladder's on the left side. Go get 'em.",true)},
+    M.boardSaid=!!(o&&o.checkpoint)},
   upd(dt,M,F){const a=A(),Jf=JF(),Jt=JET();if(!Jt||!Jf)return;const e=Jt.job&&Jt.job.ensure();if(!e)return;const inJet=Jf.on&&a.CV===e;
     if(M.airStart)airStart(M,e);
     const jp=inJet?Jf.pos:null;
-    droneTick(M,dt,jp);chuteTick(M,dt);puffTick(dt);blimpTick(M,dt,jp);tracerTick(M,dt);gunTick(M,dt);
+    droneTick(M,dt,jp);chuteTick(M,dt);puffTick(dt);peanutTick(dt);blimpTick(M,dt,jp);tracerTick(M,dt);gunTick(M,dt);
     if(inJet){M.wasIn=true;if(Jf.air)M.lastVs=Jf.vs}
+    /* eject: Use twice in the air (no centre-screen prompt for the whole flight: the controls strip lists Eject; the prompt shows only once armed) */
+    if(inJet&&Jf.air){const armed=M.ejArm!=null&&a.simT-M.ejArm<3;if(a.useTap){a.useTap=false;if(armed){M.ejArm=null;JET().job.eject()}else{M.ejArm=a.simT;tone(700,700,.12,.05)}}
+      if(armed)F.prompt=(PADON()?PB('Y'):KL('use','E'))+' · Again to eject'}
     /* ejected or crashed: the chute opens, then the job ends (retry from the stage) */
     if(M.wasIn&&!inJet&&(Jf.chute||!a.CV)&&M.ph!=='board'){M.downT+=dt;if(!M.downWhy){const s=a.SV();M.downWhy=s&&s.base&&s.base.jet&&(s.base.jet.crashes|0)>(M.crash0|0)?'crash':'eject'}
       F.objs.push(['Under the canopy',false]);if(M.downT>2.6)return a.endMission(false,M.downWhy==='crash'?LINES.crash:LINES.eject,M.downWhy==='crash'?'DAD-1 met the ground':'DAD-1 ejected');return}
-    if(M.ph==='board'){const ld=ladder(e);F.target={x:ld.x,z:ld.z,label:'DAD-1'};F.objs.push(['Climb into DAD-1 (on the apron by Hangar 2)',false]);
+    if(M.ph==='board'){if(!M.boardSaid){M.boardSaid=true;a.radio('Tower',"DAD-1 is on the apron by Hangar 2. Ladder's on the left side. Go get 'em.",true)}const ld=ladder(e);F.target={x:ld.x,z:ld.z,label:'DAD-1'};F.objs.push(['Climb into DAD-1 (on the apron by Hangar 2)',false]);
       if(!inJet)F.taps.push({x:ld.x,z:ld.z,r:4.6,txt:'Climb into DAD-1',fn:()=>{try{a.enterCar(e)}catch(_){}}});
       if(inJet){M.ph='takeoff';const s=a.SV();M.crash0=s&&s.base&&s.base.jet?s.base.jet.crashes|0:0;a.feed('Cannon: '+fireKey()+' (in the air, over the river or open country)','info')}return}
     if(M.ph==='takeoff'){F.objs.push(['Take off: runway two-seven, westbound',false]);if(inJet&&Jf.air&&Jf.lastAlt>4){M.air0=M.elapsed;mark(M,'wave1');M.ph='wave1';spawnWave1(M);say('Tower',LINES.w1[0],true);setTimeout(()=>say('Tower',LINES.w1[1]),3500)}
@@ -351,8 +406,6 @@ J.register(ID,{
     /* mail, heat and pods are drawn by the overlay (the job meters sit top centre, on top of the jet's heading readout) */
   },
   vehicle(car,dt){const M=A().M;if(M&&M.def&&M.def.id===ID)assist(M,dt)},
-  interact(prompt){const a=A(),M=a.M,F=JF();if(prompt||!M||!F||!F.on||!F.air||!a.CV||a.CV.type!=='jet')return null;
-    const armed=M.ejArm!=null&&a.simT-M.ejArm<3;return armed?{txt:'Press again to eject',fn:()=>{M.ejArm=null;JET().job.eject()}}:{txt:'Eject (press twice)',fn:()=>{M.ejArm=a.simT;tone(700,700,.12,.05)}}},
   hud(state){const M=A().M;if(!M)return;state.weapon=null;state.weapons=[];overlayTick(M,1/30)},
   save:M=>({stage:M.cpStage||'takeoff',parcels:M.parcels|0,kills:M.kills|0,bridge:!!M.bridge,air0:M.air0,rounds:M.rounds|0,refusals:M.refusals|0}),
   load(M,s){if(!s)return;M.parcels=s.parcels|0;M.kills=s.kills|0;M.bridge=!!s.bridge;M.air0=s.air0;M.rounds=s.rounds|0;M.refusals=s.refusals|0;
@@ -395,11 +448,16 @@ function homeTick(M,dt,F,inJet){const a=A(),Jf=JF();
 function finish(M){const a=A(),L=M.landed;const vs=Math.abs(L.vs||0),off=Math.abs(L.z-RWY.z),onRw=L.x>RWY.x0&&L.x<RWY.x1&&off<9;
   M.landQ=onRw&&vs<3&&off<5?3:onRw&&vs<5.5?2:1;const t=M.air0!=null?M.elapsed-M.air0:999;M.flightT=Math.round(t);
   M.score=M.parcels*100+(M.bridge?300:0)+M.landQ*100+Math.max(0,Math.round((330-t)*2));
-  M.tier=M.parcels>=K.w1+K.w2&&M.landQ>=3&&t<300?3:M.parcels>=10&&M.landQ>=2?2:1;
+  M.tier=M.parcels>=K.w1+K.w2&&M.landQ>=3&&t<300?3:M.parcels>=22&&M.landQ>=2?2:1;
   END=LINES.end[M.tier];say('Tower',LINES.land[M.landQ],true);let k=0;for(const[w,tx]of LINES.tier[M.tier]){setTimeout(()=>say(w,tx),1500+k*2600);k++}
   a.addTrust((M.replay?.25:1)*M.tier,'maple');M.hurt=hpHash()!==M.crewHash;
   try{a.exitCar()}catch(_){}/* out on the runway beside her: the flight HUD goes away under the result card */
   a.endMission(true)}
+/* the result card: this job's numbers in place of the generic ones (the porch.js pattern; filled from the HUD hook while paused) */
+J.on('hud',()=>{const a=A(),M=a&&a.M;if(!M||!M.def||M.def.id!==ID||M.state==='go'||M.resDone||typeof document==='undefined')return;const r=document.querySelector('.ht-result .col');if(!r)return;M.resDone=true;
+  const cells=[...r.querySelectorAll('.ht-stats > div')];const set=(d,k,v,sub)=>{if(!d)return;d.innerHTML='';const b=document.createElement('b'),sp=document.createElement('span');b.textContent=k;sp.className='ht-num';sp.textContent=v;d.appendChild(b);d.appendChild(sp);if(sub){const sm=document.createElement('small');sm.textContent=sub;d.appendChild(sm)}};
+  const by=k=>cells.find(d=>{const b=d.querySelector('b');return b&&b.textContent.trim().toLowerCase()===k});const pods=M.blimp?M.blimp.pods.filter(p=>p.down).length:0;
+  set(by('neutralized'),'Cargo returned',M.parcels+'/'+(K.w1+K.w2),'grills, gnomes, a porch swing');set(by('zip-tied'),M.state==='won'?'Landing':'Blimp pods',M.state==='won'?(['—','Rough','Firm','Smooth'][M.landQ|0]||'—'):pods+'/3',M.state==='won'?(M.bridge?'and under the High Bridge':''):'')});
 /* everybody's health, to show the cannon never touched a person (dev/jobs/airmail.js reads it) */
 function hpHash(){const a=A();let s='';for(const L of[a.npcs,a.enemies,a.allies])for(const e of L||[])s+=(e.hp|0)+',';return s+'|'+(a.P?a.P.hp|0:0)}
 /* the system side: dress the controller when he's handing out the job, keep one of him (the cab stands empty while he's down here), clean up */
@@ -437,12 +495,15 @@ function bot(a,t,o){const M=a.M,Jt=JET(),F=JF();if(!M||!Jt||!F)return;if(BOT.M!=
   else if(M.ph==='home'){const r=RINGS[M.ring];if(r){const E={x:1320,y:100,z:RWY.z};if(M.ring===0&&!BOT.entry){/* round the east side of town to the entry point, then the rings */
         tgt=F.pos.x<520&&F.pos.z<260?{x:620,y:110,z:-60}:E;if(Math.hypot(F.pos.x-E.x,F.pos.z-E.z)<140)BOT.entry=true}else{/* on the extended centre line: a cross-track controller (heading west, turned toward the line) */const want=Math.PI/2-Math.atan((F.pos.z-RWY.z)/110);tgt={x:F.pos.x-Math.sin(want)*300,y:r.y,z:F.pos.z-Math.cos(want)*300};if(F.pos.x<r.x-30){BOT.entry=false}}thr=.5}/* missed it: go round */
     else{tgt={x:RWY.x0,y:0,z:RWY.z};thr=.35}}
-  const c=pilot(st,tgt);c.thr=thr;c.fire=fire;
-  if(M.ph==='home'&&!RINGS[M.ring]){c.roll=0;c.pitch=0}/* the assist flies the last bit */
+  const c=pilot(st,tgt,M.ph==='home'&&M.ring>=1);c.thr=thr;c.fire=fire;
+  /* --sloppy (dev/jobs/airmail.js landing): a clumsy pilot: random stick wobble, a lazy throttle hand, late corrections */
+  if(BOT.o.sloppy){const k=BOT.o.sloppy;if(!BOT.sl||a.simT>BOT.sl.until)BOT.sl={until:a.simT+.4+Math.random()*.8,r:(Math.random()-.5)*2*k,p:(Math.random()-.5)*1.4*k,t:(Math.random()-.3)*.5*k};
+    c.roll=clamp(c.roll*(1-k*.4)+BOT.sl.r,-1,1);c.pitch=clamp(c.pitch*(1-k*.4)+BOT.sl.p,-1,1);c.thr=clamp(c.thr+BOT.sl.t,0,1)}
+  if(M.ph==='home'&&!RINGS[M.ring]&&!BOT.o.sloppy){c.roll=0;c.pitch=0}/* the assist flies the last bit (a sloppy pilot keeps fiddling) */
   set(c)}
-function pilot(st,T){const dx=T.x-st.x,dz=T.z-st.z,dist=Math.hypot(dx,dz)||1,hd=Math.atan2(-dx,-dz),err=wrap(hd-st.hdg);
+function pilot(st,T,landing){const dx=T.x-st.x,dz=T.z-st.z,dist=Math.hypot(dx,dz)||1,hd=Math.atan2(-dx,-dz),err=wrap(hd-st.hdg);
   const wantBank=-clamp(err*1.7,-1.05,1.05);let roll=clamp((wantBank-st.bank)*2.2,-1,1);
-  let wantP=clamp(Math.atan2(T.y-st.y,dist)*1.3,-.3,.35);if(st.alt<35&&wantP<.05)wantP=.12;if(st.alt<18)wantP=.3;
+  let wantP=clamp(Math.atan2(T.y-st.y,dist)*1.3,-.3,.35);if(!landing){if(st.alt<35&&wantP<.05)wantP=.12;if(st.alt<18)wantP=.3}/* the low-altitude floor, except on the approach */
   const pitch=clamp((wantP-st.pitch)*5,-1,1)*(Math.abs(st.bank)>1.2?.3:1);return{roll,pitch}}
 function padSet(c){const P=window.__pad;if(!P)return;const F=JF();const sh=v=>Math.sign(v)*Math.sqrt(Math.min(1,Math.abs(v)));/* the pad squares the stick (fine control near centre): undo it so small corrections still move */
   const ax=[sh(c.roll)*(window.__AM_PAD.rs||1),sh(-c.pitch)*(window.__AM_PAD.ps||1),0,0];

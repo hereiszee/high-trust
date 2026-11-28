@@ -8,7 +8,7 @@
    shots   jpgs in dev/shots/airmail/: giver, drones + reticle, bridge chase, blimp, approach guidance, touchdown, result card
    perf    frame time (render + sim) in free flight vs wave 2 with the cannon firing */
 const {open}=require('../ai-ingame-lib.js'),{FAKE_PAD}=require('../../desktop/test/fake-pad.js'),path=require('path'),fs=require('fs');
-const ALL=['safety','pad','mouse','saves','shots','perf'],ARGS=process.argv.slice(2).filter(a=>ALL.includes(a)),RUN=ARGS.length?ARGS:ALL;
+const ALL=['safety','pad','mouse','saves','shots','perf','landing'],ARGS=process.argv.slice(2).filter(a=>ALL.includes(a)),RUN=ARGS.length?ARGS:ALL;
 const SHOTS=path.join(__dirname,'../shots/airmail');
 let fails=0;const ok=(c,m)=>{if(!c)fails++;console.log((c?'ok   ':'FAIL ')+m)};const info=m=>console.log('     '+m);
 
@@ -29,7 +29,7 @@ const HELPERS=()=>{const H=window.__ht,T=window.__A={};
 async function boot(o={}){const r=await open(o);const {p}=r;const ev=(f,a)=>p.evaluate(f,a);r.ev=ev;
   await p.click('.ht-title [data-act=newgame]').catch(()=>ev(()=>{const H=window.__ht;H.HUD.hide('title');H.enterHub()}));await p.waitForTimeout(300);
   await ev(HELPERS);await ev(()=>window.__A.boot());return r}
-const shotP=async(p,ev,name)=>{fs.mkdirSync(SHOTS,{recursive:true});/* headless steps don't stream the world (OW.update runs on drawn frames): build around the camera first */await ev(()=>{const c=window.__ht.camera.position;try{HT.OpenWorld.buildNear(c.x,c.z,420)}catch(_){}window.__ht.step(1)});await ev(()=>{window.__rafOn=true;const c=window.__rafPending;window.__rafPending=null;if(c)requestAnimationFrame(c)});await p.waitForTimeout(700);
+const shotP=async(p,ev,name)=>{fs.mkdirSync(SHOTS,{recursive:true});/* headless steps don't stream the world (OW.update runs on drawn frames): build around the camera first */await ev(()=>{const c=window.__ht.camera.position;try{HT.OpenWorld.buildNear(c.x,c.z,420)}catch(_){}try{window.__ht.HUD.banner(null)}catch(_){}window.__ht.step(1)});/* the job-start title banner's letterbox lifts on real frames; paused, it would sit over every shot */await ev(()=>{window.__rafOn=true;const c=window.__rafPending;window.__rafPending=null;if(c)requestAnimationFrame(c)});await p.waitForTimeout(700);
   await ev(()=>{window.__rafOn=false});await ev(()=>window.__ht.draw());await p.screenshot({path:path.join(SHOTS,name+'.jpg'),type:'jpeg',quality:84,timeout:120000});info('shot '+name+'.jpg')};
 
 const SECTIONS={
@@ -105,18 +105,31 @@ async shots(){/* one browser per picture: a flight rendered at the flight draw r
       const bad=errs.filter(e=>!/favicon/.test(e));if(bad.length)ok(false,name+': console errors '+bad.slice(0,2).join(' | '))}catch(e){ok(false,name+' threw '+(e.message||e).split('\n')[0])}await b.close()};
   await one('01-giver',ev=>ev(async()=>{const H=window.__ht;H.enterHub();H.step(5);const i=H.jobs.index('airmail');const n=H.npcs.find(n=>(n.jobs||[]).includes(i));if(!n)return false;
     try{await HT.People.preload(['nb_marcus'])}catch(_){}H.P.pos.set(n.pos.x-5.5,0,n.pos.z+4);H.P.yaw=Math.atan2(-5.5,4);H.P.pitch=-.06;for(let k=0;k<40;k++)H.step(1);return true}));
-  await one('02-drones-reticle',ev=>ev(()=>{const A=window.__A;A.start();A.air('wave1');A.place(294,95,330,Math.PI);return A.until(M=>M.kills>=1&&A.peek().sel&&M.drones.some(d=>d.st==='fly'&&d.p.distanceTo(HT.Jet.F.pos)<240),4000,{})}));
+  await one('02-drones-kill',ev=>ev(()=>{const A=window.__A;A.start();A.air('wave1');A.place(294,95,330,Math.PI);/* the moment of a kill, with chutes from the earlier ones still in the air */
+    let last=0;return A.until(M=>{if(M.kills>last){last=M.kills;if(M.kills>=4&&M.chutes.length>=10&&M.drones.some(d=>d.st==='fall'&&d.t<.25&&d.p.distanceTo(HT.Jet.F.pos)<260))return true}return false},5000,{})}));
   await one('03-bridge-chase',ev=>ev(()=>{const A=window.__A,H=window.__ht;A.start();A.air('wave2');A.place(294,24,-420,Math.PI);
     /* the runners go when DAD-1 comes near; follow behind one down to the bridge, then a frame with the bridge ahead */
     const ok=A.until(M=>M.drones.some(d=>d.runner&&d.st==='fly'&&d.k>=2&&d.p.z<-70),2500,{});const d=H.M.drones.find(d=>d.runner&&d.st==='fly');if(!d)return false;
     for(let i=0;i<6;i++)A.place(300,9,-150,Math.PI);return ok}));
   await one('04-blimp',ev=>ev(()=>{const A=window.__A;A.start();A.air('blimp');const r=A.until(M=>M.blimp&&M.blimp.pods.some(p=>p.down),5000,{});const B=window.__ht.M.blimp;A.look(B.p.x,B.p.y,B.p.z,-120,8,95);return r}));
-  await one('05-blimp-down-raft',ev=>ev(()=>{const A=window.__A,H=window.__ht;A.start();A.air('blimp');A.until(M=>!!M.blimp,30,{});A.j().test.downAll(H.M);A.until(M=>M.blimp.st==='down'&&M.blimp.t>2,3000,{});
+  await one('05-blimp-deflate',ev=>ev(()=>{const A=window.__A,H=window.__ht;A.start();A.air('blimp');A.until(M=>!!M.blimp,30,{});A.j().test.downAll(H.M);A.until(M=>M.blimp.st==='deflate'&&M.blimp.t>2.4,400,{});
+    const B=H.M.blimp;A.look(B.p.x,B.p.y,B.p.z,-180,20,160);return true}));
+  await one('05b-blimp-down-raft',ev=>ev(()=>{const A=window.__A,H=window.__ht;A.start();A.air('blimp');A.until(M=>!!M.blimp,30,{});A.j().test.downAll(H.M);A.until(M=>M.blimp.st==='down'&&M.blimp.t>2,3000,{});
     const B=H.M.blimp;A.look(B.p.x,2,B.p.z,95,22,70);return true}));
   await one('06-approach-guidance',ev=>ev(()=>{const A=window.__A;A.start();A.air('home');return A.until(M=>M.ring>=1&&HT.Jet.F.pos.x<650,4000,{})}));
   await one('07-touchdown',ev=>ev(()=>{const A=window.__A,H=window.__ht;A.start();A.air('home');const r=A.until(M=>M.landed&&!HT.Jet.F.air,5000,{});H.step(3);return r}));
   await one('08-result',ev=>ev(()=>{const A=window.__A,H=window.__ht;A.start();A.air('home');const r=A.play(5000,{});H.step(45);return r.state==='won'}));
   ok(true,'shots written to dev/shots/airmail/')},
+
+async landing(){/* sloppy approaches from all over, the job's home stage only, flown on input: LAND_MODE=kb|pad LAND_N=5 LAND_SEED=1 */
+  const MODE=process.env.LAND_MODE||'kb',N=+process.env.LAND_N||5,SEED=+process.env.LAND_SEED||1;const {b,p,errs,ev}=await boot();if(MODE==='pad'){await ev(FAKE_PAD);await ev(()=>{window.__AM_PAD={rs:1,ps:1,t:1000}})}
+  const res=[];for(let k=0;k<N;k++){const r=await ev(([k,seed,pad])=>{const H=window.__ht,A=window.__A;let s=(seed*977+k*131)>>>0;const R=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};
+      if(H.M&&H.M.state!=='go'){const a=H.UIacts;a['result:go']&&a['result:go']();H.step(3)}if(H.mode!=='hub'){H.enterHub();H.step(3)}
+      A.start();A.air('home');const x=950+R()*450,z=237+(R()<.5?-1:1)*(40+R()*200),y=110+R()*150,yaw=Math.PI/2+(R()-.5)*1.2,spd=45+R()*45;for(let i=0;i<3;i++)A.place(x,y,z,yaw);HT.Jet.F.spd=spd;HT.Jet.F.gear=0;
+      const out=A.play(4500,{sloppy:.45});const M=H.M,L=M.landed||{};return{k,start:[x|0,z|0,y|0,+yaw.toFixed(2),spd|0],state:out.state,t:Math.round(out.t/30),landQ:M.landQ|0,vs:+(L.vs||0).toFixed(2),off:L.z!=null?+Math.abs(L.z-237).toFixed(1):null,goArounds:M.goAround|0,end:[HT.Jet.F.pos.x|0,HT.Jet.F.pos.z|0]}},[k,SEED,MODE==='pad']);
+    res.push(r);info(MODE+' attempt '+(k+1)+': '+JSON.stringify(r))}
+  const won=res.filter(r=>r.state==='won').length;ok(won>=Math.ceil(N*.8),MODE+': '+won+'/'+N+' sloppy approaches landed and stopped on the runway');
+  const bad=errs.filter(e=>!/favicon/.test(e));ok(!bad.length,'no console errors '+bad.slice(0,3).join(' | '));await b.close()},
 
 async perf(){const {b,p,errs,ev}=await boot();
   const measure=n=>ev(n=>{const H=window.__ht;let d=0,s=0;for(let i=0;i<n;i++){const t0=performance.now();H.step(1);const t1=performance.now();H.draw();const t2=performance.now();s+=t1-t0;d+=t2-t1}
