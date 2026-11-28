@@ -30,7 +30,7 @@ async function boot(o={}){const r=await open(o);const {p}=r;const ev=(f,a)=>p.ev
   await p.click('.ht-title [data-act=newgame]').catch(()=>ev(()=>{const H=window.__ht;H.HUD.hide('title');H.enterHub()}));await p.waitForTimeout(300);
   await ev(HELPERS);await ev(()=>window.__A.boot());return r}
 const shotP=async(p,ev,name)=>{fs.mkdirSync(SHOTS,{recursive:true});/* headless steps don't stream the world (OW.update runs on drawn frames): build around the camera first */await ev(()=>{const c=window.__ht.camera.position;try{HT.OpenWorld.buildNear(c.x,c.z,420)}catch(_){}try{window.__ht.HUD.banner(null)}catch(_){}window.__ht.step(1)});/* the job-start title banner's letterbox lifts on real frames; paused, it would sit over every shot */await ev(()=>{window.__rafOn=true;const c=window.__rafPending;window.__rafPending=null;if(c)requestAnimationFrame(c)});await p.waitForTimeout(700);
-  await ev(()=>{window.__rafOn=false});await ev(()=>window.__ht.draw());await p.screenshot({path:path.join(SHOTS,name+'.jpg'),type:'jpeg',quality:84,timeout:120000});info('shot '+name+'.jpg')};
+  await ev(()=>{window.__rafOn=false;try{window.__ht.HUD.banner(null)}catch(_){}});await ev(()=>window.__ht.draw());await p.screenshot({path:path.join(SHOTS,name+'.jpg'),type:'jpeg',quality:84,timeout:120000});info('shot '+name+'.jpg')};
 
 const SECTIONS={
 async safety(){const {b,p,errs,ev}=await boot();
