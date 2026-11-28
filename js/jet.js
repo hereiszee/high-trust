@@ -145,6 +145,7 @@ function vehicle(e,dt){if(!e||e.type!=='jet')return;const a=A();if(!F.on)start(a
   /* set-and-stay: a tap of W / S steps it 10% (keydown below), holding ramps it; nothing has to be held to keep flying. Shift toggles the afterburner */
   if(k.w)F.thr=Math.min(1,F.thr+dt*.65);if(k.s)F.thr=Math.max(0,F.thr-dt*.8);if(F.thr<.9)F.abOn=false;F.ab+=((F.abOn?1:0)-F.ab)*Math.min(1,dt*3);
   if(!F.air)ground(a,e,dt,pitchIn,yawIn,k);else air(a,e,dt,pitchIn,rollIn,yawIn);
+  if(!F.on)return;/* crashed this frame: eject() already sent the jet home; don't hand the wreck's pose back to the car entry */
   /* hand the pose to the car entry (the game's camera, map, sound and exit code read these) */
   _f.set(1,0,0).applyQuaternion(F.q);e.pos.set(F.pos.x,0,F.pos.z);const hy=Math.atan2(-_f.x,-_f.z);c.x=F.pos.x;c.z=F.pos.z;c.yaw=hy;c.spd=F.air?F.spd:F.spd;c.steer=0;e.noExit=F.air||F.spd>4;
   F.vsT=(F.vsT||0)+dt;jetSound(F.thr+F.ab*.5,F.spd);events(a,e,dt);trails(a,e,dt);
@@ -239,7 +240,7 @@ function bridgeCheck(a,prev){const p=F.pos;if(!F.air)return;if((prev.z-HB.z)*(p.
 function eject(a,e,crashed){const s=sv();if(s&&s.jet&&!crashed)s.jet.ejects=(s.jet.ejects|0)+1;const from=F.pos.clone(),vel=V(0,crashed?14:22,0);_f.set(1,0,0).applyQuaternion(F.q);vel.addScaledVector(_f,Math.min(F.spd,40)*.5);
   stop(a,e);try{a.exitCar()}catch(_){}
   /* the jet goes home: it's a rental */
-  const d=B().def();if(d&&e){e.pos.set(d.jet.x,0,d.jet.z);e.yaw=d.jet.yaw;try{a.owStopCar(e);a.syncCar(e)}catch(_){}e.obj.quaternion.setFromEuler(_e.set(0,d.jet.yaw+Math.PI/2,0,'YZX'));e.obj.position.y=0}
+  if(B().def()&&e)home(a,e);
   if(!crashed)say(TOWER,pick(LINES.eject),true);tone(200,900,.5,.15);
   F.markT=a.simT+120;try{a.feed('The jet is back at Fort Sensible, Hangar 2. It was a rental.','info')}catch(_){}/* and a marker on it (hud below) */
   F.chute={p:from.clone().setY(Math.max(from.y,2)+2),v:vel,t:0,open:false,mesh:chuteMesh(a)};teach(a,'chute','Parachute: sit back, it steers itself back to Fort Sensible')}
@@ -258,7 +259,7 @@ function chuteTick(a,dt){const c=F.chute;if(!c)return;c.t+=dt;const P=a.P,k=a.ke
     /* owner's playtest ("I just float forever"): the whole ride is ~13 s from any height. Above 60 m a fast canopy descent that takes
        3 s whatever the height, below it a normal descent that slows near the ground; near the post it steers to land by his car */
     const y=c.p.y,vyT=y>60?-Math.max(12,((c.yA||y)-60)/3):-Math.max(3.4,.18*Math.max(0,y)+2.5);c.v.y+=(vyT-c.v.y)*Math.min(1,dt*3);
-    const left=chuteLeft(y,c.yA),near=hl<250||nearPost(c.p.x,c.p.z);/* anywhere over the post (or just past its fence, e.g. the runway's far end) counts as near */const drift=near&&hl>1.5?Math.min(26,hl/Math.max(1,left*.8)):0;/* far out: land where you are (a ride back is offered) */
+    const left=chuteLeft(y,c.yA),near=hl<250||nearLanding(a,c.p.x,c.p.z);/* anywhere over the post (or just past its fence, e.g. the runway's far end) counts as near */const drift=near&&hl>1.5?Math.min(26,hl/Math.max(1,left*.8)):0;/* far out: land where you are (a ride back is offered) */
     c.v.x+=(hx*drift-c.v.x)*Math.min(1,dt*3);c.v.z+=(hz*drift-c.v.z)*Math.min(1,dt*3);c.p.addScaledVector(c.v,dt)}
   const gy=groundY(a,c.p.x,c.p.z);
   P.pos.set(c.p.x,0,c.p.z);c.mesh.position.set(c.p.x,c.p.y,c.p.z);c.mesh.rotation.y=c.yaw||0;
@@ -271,6 +272,9 @@ function chuteTick(a,dt){const c=F.chute;if(!c)return;c.t+=dt;const P=a.P,k=a.ke
 function chuteLeft(y,yA){const tb=h=>Math.log((.18*Math.max(0,h)+2.5)/2.5)/.18;return y>60?(y-60)/Math.max(12,((yA||y)-60)/3)+tb(60):tb(y)}
 const RIDE_FAR=250;
 function nearPost(x,z){const d=B().def();if(!d||!d.fence)return B().inBase(x,z);const f=d.fence,m=40;return x>=f.x0-m&&x<=f.x1+m&&z>=f.z0-m&&z<=f.z1+m}/* farther than this from the apron after a landing: the ride back is offered (and only then) */
+/* near the post where he would actually stand: a canopy past the map's edge (west of the runway's far end) lands clamped onto the post,
+   where no ride back is offered, so it counts as near and comes down by his car instead of ~250 m down the runway */
+function nearLanding(a,x,z){const W=a.WORLD,cl=(v,m)=>Math.max(0,Math.min(m,v));return nearPost(x,z)||!!W&&nearPost(cl(x,W.W*2),cl(z,W.H*2))}
 /* where the dad is put down at the post: beside his van if it's parked on the post, else beside the jet's ladder; facing it */
 function dropPoint(a){const d=B().def();if(!d)return null;const Vn=a.VAN,face=(x,z,tx,tz)=>({x,z,yaw:Math.atan2(-(tx-x),-(tz-z))});
   if(Vn&&Vn.pos&&!Vn.on&&B().inBase(Vn.pos.x,Vn.pos.z)){const rx=Math.cos(Vn.yaw),rz=-Math.sin(Vn.yaw);for(const sd of[-1,1]){const x=Vn.pos.x+rx*2.8*sd,z=Vn.pos.z+rz*2.8*sd;
@@ -286,7 +290,7 @@ function rideValid(a){const r=F.ride;if(!r)return false;const d=B().def();const 
   if(a.mode!=='hub'||a.CV||a.simT>r.until||!d||Math.hypot(P.pos.x-r.x,P.pos.z-r.z)>60||Math.hypot(P.pos.x-d.jet.x,P.pos.z-d.jet.z)<RIDE_FAR||nearPost(P.pos.x,P.pos.z)){F.ride=null;return false}return true}
 /* E under the canopy: cut to the landing (a quick fade) */
 function cutToLanding(a){const c=F.chute;if(!c)return;const h=helpEl();h.fade.style.transition='none';h.fade.style.opacity='1';
-  const near=c.drop&&(Math.hypot(c.drop.x-c.p.x,c.drop.z-c.p.z)<250||nearPost(c.p.x,c.p.z));if(near){c.p.x=c.drop.x;c.p.z=c.drop.z}c.p.y=groundY(a,c.p.x,c.p.z);c.t=Math.max(c.t,2);c.v.set(0,0,0);
+  const near=c.drop&&(Math.hypot(c.drop.x-c.p.x,c.drop.z-c.p.z)<250||nearLanding(a,c.p.x,c.p.z));if(near){c.p.x=c.drop.x;c.p.z=c.drop.z}c.p.y=groundY(a,c.p.x,c.p.z);c.t=Math.max(c.t,2);c.v.set(0,0,0);
   setTimeout(()=>{h.fade.style.transition='opacity .45s';h.fade.style.opacity='0'},80)}
 
 /* ================= camera: chase, cockpit (V), look back (C); the parachute ================= */
@@ -614,7 +618,7 @@ hook();
 /* test hooks (dev/base-check.js) */
 Jet.state=()=>({pose:F.pose||null,e:!!S.e,on:F.on,abOn:!!F.abOn,look:!!F.look,air:F.air,x:F.pos.x,y:F.pos.y,z:F.pos.z,spd:F.spd,thr:F.thr,gear:F.gear,stall:F.stall,alt:F.lastAlt,chute:F.chute?{y:F.chute.p.y,open:F.chute.open}:null,fam:S.fam.length,fly:F.fly,
   hdg:(()=>{_f.set(1,0,0).applyQuaternion(F.q);return Math.atan2(-_f.x,-_f.z)})(),pitch:(()=>{_f.set(1,0,0).applyQuaternion(F.q);return Math.asin(clamp(_f.y,-1,1))})(),bank:(()=>{_u.set(0,1,0).applyQuaternion(F.q);_r.set(0,0,1).applyQuaternion(F.q);return Math.atan2(-_r.y,_u.y)})()});
-function home(a,e){const d=B().def();e.pos.set(d.jet.x,0,d.jet.z);e.yaw=d.jet.yaw;try{a.owStopCar(e);a.syncCar(e)}catch(_){}e.obj.quaternion.setFromEuler(_e.set(0,d.jet.yaw+Math.PI/2,0,'YZX'));e.obj.position.y=0}
+function home(a,e){const d=B().def();e.pos.set(d.jet.x,0,d.jet.z);e.yaw=d.jet.yaw;if(e.car){e.car.x=d.jet.x;e.car.z=d.jet.z;e.car.yaw=d.jet.yaw;e.car.spd=0}/* index.html copies e.car back to e.pos after the vehicle hook */try{a.owStopCar(e);a.syncCar(e)}catch(_){}e.obj.quaternion.setFromEuler(_e.set(0,d.jet.yaw+Math.PI/2,0,'YZX'));e.obj.position.y=0}
 Jet.home=()=>{const a=A();if(S.e&&a.CV!==S.e)home(a,S.e)};
 Jet.HB=HB;Jet.camera=dt=>camera(dt);Jet.family=()=>family(A());/* test hook: the family comes out as if you buzzed the house */
 /* dev/base-air.js: the flying view (far fog, far terrain, lids) without flying; keep=true just re-applies it */
