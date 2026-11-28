@@ -100,6 +100,9 @@ with the cannon firing (7-8 tracers in the air, 4 drones) 10.2 ms draw + 13.8 ms
 * The raft crew are tiny from the air and just sit; the complaining is on the radio.
 * Parcels are "collected" in mid-air rather than landing somewhere you can see.
 * The bridge and the far country only stream in on drawn frames; headless tests that step without drawing call `OW.buildNear` first.
-* Memory in the headless harness: running several flights in one page grows Chromium a lot (the game's flight streaming; and
-  `HT.FX.impact` called many times a second grew it past 10 GB, which is why the job has its own effects pool). The screenshot run
-  uses one browser per picture.
+* Memory in the headless harness (SwiftShader, one shared container limit): a flight briefly peaks at 5-8 GB of Chromium and
+  then falls back to ~3 GB (garbage, freed). `HT.FX.impact` called many times a second pushed it past 10 GB, which is why the job
+  has its own effects pool. Between runs nothing accumulates: geometries/textures in `renderer.info` (213/103), DOM nodes (~520),
+  the JS heap (~100 MB), the jet (never rebuilt) and the hooks (registered once; the fire claim released at job end) are the same
+  before run 1, after run 1 and after run 2. A long `--retry --replay` in one page can still hit the container limit on a bad
+  peak; run the flags separately if it does. The screenshot run uses one browser per picture.
