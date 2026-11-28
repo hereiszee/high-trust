@@ -1327,7 +1327,7 @@ OW.traffic=(dt,o)=>{const ws=WS,CA=HT.CarAI;if(!ws||!CA||!CA.wander||!C.makeVehi
   const obs=[];
   if(pv){const f=trFwd(pv.yaw);obs.push({x:pv.x,z:pv.z,fx:f[0],fz:f[1],hl:pv.hl,hw:pv.hw,vx:f[0]*pv.spd,vz:f[1]*pv.spd,k:'player'})}
   else if(o.car)obs.push({x:o.car.x,z:o.car.z,fx:0,fz:-1,hl:2.4,hw:2.4,vx:0,vz:0,k:'player'});
-  else if(p)obs.push({x:p.x,z:p.z,fx:0,fz:-1,hl:.45,hw:.45,vx:0,vz:0,k:'foot'});
+  else if(p)obs.push({x:p.x,z:p.z,fx:0,fz:-1,hl:.45,hw:.45,vx:0,vz:0,k:'foot',body:TR.pedBody,bx:p.x,bz:p.z});/* body: trSep keeps the car off his body only (0.3 m, inside the 0.39 m his collider allows), not the 0.45 m berth, or leaning on a door shoves the car */
   for(const u of o.others||[]){if(!u)continue;const f=trFwd(u.yaw||0),S=u.stats||{};obs.push({x:u.x,z:u.z,fx:f[0],fz:f[1],hl:(S.len||4.6)/2,hw:(S.wid||2)/2,vx:f[0]*(u.spd||0),vz:f[1]*(u.spd||0),k:'other'})}
   for(const e of o.cars||[]){if(!e||!e.pos||e.obj&&e.obj.userData&&e.obj.userData.flat)continue;if(Math.abs(e.pos.x-p.x)>160||Math.abs(e.pos.z-p.z)>160)continue;const f=trFwd(e.yaw||0),S=e.obj&&e.obj.userData&&e.obj.userData.size||{l:4.4,w:2};
     obs.push({x:e.pos.x,z:e.pos.z,fx:f[0],fz:f[1],hl:S.l/2,hw:S.w/2,vx:0,vz:0,k:'parked',src:e})}
@@ -1455,7 +1455,7 @@ OW.traffic=(dt,o)=>{const ws=WS,CA=HT.CarAI;if(!ws||!CA||!CA.wander||!C.makeVehi
   for(let it=0;it<3;it++){let any=false;const B=T.cars.map(trBox);
     for(let a=0;a<B.length;a++){for(let b=a+1;b<B.length;b++){if(Math.abs(B[a].x-B[b].x)>9||Math.abs(B[a].z-B[b].z)>9)continue;const h=obbSat(B[a],B[b]);if(!h||h.d<.001)continue;any=true;
         const ca=T.cars[a].c,cb=T.cars[b].c,k=h.d/2;ca.x+=h.nx*k;ca.z+=h.nz*k;cb.x-=h.nx*k;cb.z-=h.nz*k;B[a].x=ca.x;B[a].z=ca.z;B[b].x=cb.x;B[b].z=cb.z}
-      for(const q of fixed){if(Math.abs(q.x-B[a].x)>9||Math.abs(q.z-B[a].z)>9)continue;const h=obbSat(B[a],q);if(!h||h.d<.001)continue;any=true;const ca=T.cars[a].c;ca.x+=h.nx*h.d;ca.z+=h.nz*h.d;B[a].x=ca.x;B[a].z=ca.z}}
+      for(const q of fixed){if(Math.abs(q.x-B[a].x)>9||Math.abs(q.z-B[a].z)>9)continue;const h=obbSat(B[a],q.body?{x:q.bx,z:q.bz,fx:0,fz:-1,hl:q.body,hw:q.body}:q);/* the dad on foot by his body, as in trSep */if(!h||h.d<.001)continue;any=true;const ca=T.cars[a].c;ca.x+=h.nx*h.d;ca.z+=h.nz*h.d;B[a].x=ca.x;B[a].z=ca.z}}
     if(!any)break;for(const t of T.cars)trSync(t,lvl,t.cap<.8,0)}};
 /* people in the cells round (x,z) within r (T.pg, filled once a frame in OW.traffic) */
 function trPeopleNear(T,x,z,r){const out=[],C=TR.pedCell,i0=Math.floor((x-r)/C),i1=Math.floor((x+r)/C),j0=Math.floor((z-r)/C),j1=Math.floor((z+r)/C);
