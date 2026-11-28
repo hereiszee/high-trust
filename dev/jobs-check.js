@@ -6,6 +6,7 @@
    3. the job's own scripted player, test.step(api, frame, opts), until the job ends -> checks: won, paid, saved (jobs[id], calendar)
    --retry   first a run with opts.fail (the bot gives up) -> fail card offers "Retry from <stage>" and "Restart job" -> retry -> win
    --replay  then the fridge calendar at home -> Replay -> win again: half pay, no new day, done stays, households unchanged
+   --fresh   (with --replay) save and reload the page before the replay, so each long flight gets a fresh renderer
    --shots writes jpgs to docs/screenshots/jobs/<id>/.
    Exit code 1 on any failure; console errors fail the run. */
 const {open}=require('./ai-ingame-lib.js'),path=require('path'),fs=require('fs');
@@ -21,7 +22,7 @@ let fails=0;const ok=(c,m)=>{if(!c)fails++;console.log((c?'ok   ':'FAIL ')+m)};
   const reg=await p.evaluate(async id=>{const H=window.__ht;await H.jobs.ready;H.step(2);const j=H.jobs.registry.get(id);return j?{title:j.def.title,from:j.def.from||null,index:H.jobs.index(id),stages:j.def.stages,test:!!j.test,builtin:!!j.builtin}:null},ID);
   ok(!!reg&&!reg.builtin,'registered: '+JSON.stringify(reg));if(!reg||reg.builtin){await b.close();process.exit(1)}
   /* page-side helpers: unlock, drive into the ring, run the bot */
-  await ev(()=>{const H=window.__ht,T=window.__J={};const k=H.keys;
+  const HELPERS=()=>{const H=window.__ht,T=window.__J={};const k=H.keys;
     T.api=()=>H.jobs.api;T.SV=()=>H.jobs.api.SV();
     T.unlock=id=>{const j=H.jobs.registry.get(id),u=j.def.unlock||{},s=T.SV();for(const d of[].concat(u.done||[])){const i=H.jobs.index(d);if(i>=0)H.prog.done[i]=true;if(s&&window.HT.Save.jobRec)window.HT.Save.jobRec(s,d).done=true}
       if(u.trust)H.prog.trust=Math.max(H.prog.trust,u.trust);if(u.trustR)H.prog.trustR=Math.max(H.prog.trustR||0,u.trustR);if(j.test&&j.test.give)j.test.give(T.api());/* the Act 2 'bridge is open' and Act 3 'people are coming home' cards would pop over the test and pause the game */try{const sv=H.save;if(sv&&sv.flags&&H.prog.done[1]){sv.flags.act2Intro=true;H.prog.act=Math.max(H.prog.act||1,2)}if(sv&&sv.flags&&H.prog.done[8]){sv.flags.act3Intro=true;H.prog.act=3}}catch(e){}return H.jobs.lock(id)};
@@ -38,7 +39,8 @@ let fails=0;const ok=(c,m)=>{if(!c)fails++;console.log((c?'ok   ':'FAIL ')+m)};
     T.play=(id,o,max)=>{const j=H.jobs.registry.get(id),a=T.api();let t=0;for(;t<max&&H.M&&H.M.state==='go';t++){if(j.test&&j.test.step)j.test.step(a,t,o||{});H.P.hp=Math.max(H.P.hp,60);H.step(1)}
       for(const x of['w','a','s','d','e'])k[x]=false;return{t,state:H.M&&H.M.state,stage:H.M&&H.M.stage,elapsed:H.M&&Math.round(H.M.elapsed)}};
     T.res=()=>({acts:Object.keys(H.UIacts||{}),pay:H.M&&H.M.pay?{total:H.M.pay.total,rerun:H.M.pay.rerun,lines:H.M.pay.lines.map(l=>l.label+':'+l.amount)}:null,medal:H.M&&H.M.medal,replay:!!(H.M&&H.M.replay),retried:!!(H.M&&H.M.retried)});
-    T.rec=id=>{const s=T.SV();return s?{job:s.jobs&&s.jobs[id],cal:(s.calendar&&s.calendar.entries||[]).find(e=>e.id===id)||null,day:s.day,cash:s.cash,hh:(s.world&&s.world.households||[]).length}:null}});
+    T.rec=id=>{const s=T.SV();return s?{job:s.jobs&&s.jobs[id],cal:(s.calendar&&s.calendar.entries||[]).find(e=>e.id===id)||null,day:s.day,cash:s.cash,hh:(s.world&&s.world.households||[]).length}:null}};
+  await ev(HELPERS);
   const lk=await ev(id=>window.__J.unlock(id),ID);ok(lk===null,'unlocked (lock='+lk+')');
   /* the job start waits for its cast (crew, giver, thugs) to stream in; synchronous stepping never resolves that wait, so load it first */
   const cast=await p.evaluate(async id=>{const H=window.__ht,pm=window.HT&&HT.People;if(!pm||!pm.ok||!pm.preload)return'no People';const want=H.jobs.castKeys(id);
@@ -75,6 +77,10 @@ let fails=0;const ok=(c,m)=>{if(!c)fails++;console.log((c?'ok   ':'FAIL ')+m)};
   if(has('retry'))ok(res.medal<=2&&res.retried,'gold needs a run without a stage retry (medal '+res.medal+')');
   /* ---- --replay: the fridge calendar at home ---- */
   if(has('replay')){await ev(()=>{const H=window.__ht;H.UIacts['result:go']&&H.UIacts['result:go']();H.step(2)});
+    /* --fresh: the replay's flight in a fresh page (save, reload, Continue): one long flight per browser process (a jet job under SwiftShader) */
+    if(has('fresh')){await ev(()=>window.HT.Save.saveNow());await p.reload();await p.waitForFunction(()=>window.__ht&&window.__ht.assets&&window.__ht.assets.done,null,{timeout:90000});await ev(()=>{window.__rafOn=false});
+      await p.click('.ht-title [data-act=continue]',{timeout:90000}).catch(()=>ev(()=>{const H=window.__ht;H.HUD.hide('title');H.enterHub()}));await p.waitForFunction(()=>window.__ht.mode==='hub',null,{timeout:60000}).catch(()=>{});
+      await ev(async()=>{await window.__ht.jobs.ready;window.__ht.step(5)});await ev(HELPERS);ok(true,'--fresh: reloaded the page from the save before the replay')}
     await ev(()=>window.__ht.enterHome());await p.waitForFunction(()=>window.__ht.mode==='home',null,{timeout:60000}).catch(()=>{});
     const c=await ev(id=>{const H=window.__ht;H.step(2);H.jobs.calendar();H.step(1);const e=H.jobs.calEntries();return{entries:e.map(x=>x.id+':'+x.medal),acts:Object.keys(H.UIacts||{}),card:!!document.querySelector('.ht-cal,[data-screen=calendar],.cal-card')}},ID);
     ok(c.entries.some(x=>x.startsWith(ID+':'))&&c.acts.includes('calendar:replay'),'fridge calendar lists the job with Replay ('+JSON.stringify(c)+')');await shot(ID+'-calendar',()=>{const H=window.__ht;if(H.mode==='home'){H.P.pos.set(1.9,0,6.3);H.P.yaw=0;H.P.pitch=-.12}});

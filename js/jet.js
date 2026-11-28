@@ -637,4 +637,10 @@ Jet.reset=reset;
 Object.defineProperty(Jet,'on',{get:()=>{const a=A();return !!(F.on||F.chute||(a&&a.CV&&a.CV.type==='jet'))}});
 (function hookReset(){const Bs=B();if(!Bs||!Bs.on){setTimeout(hookReset,50);return}Bs.on('reset',reset)})();
 Jet.air=(a,on,keep)=>{if(!keep){F.chute=null}const was=F.on;farHouses(!!on);if(on){farFog(a,true)}else{farFog(a,true);lids(a,false)}};
+/* ================= job hooks (js/jobs/airmail.js "Air Mail"): one block, nothing above calls into it ================= */
+/* ensure(): DAD-1 on the apron even when a job starts without passing through free roam (a calendar replay). eject(): the same
+   eject as E E in free roam (the free-roam prompt only runs in the hub). Both leave the flight model, crash and respawn code alone. */
+Jet.job={ensure(){const a=A();if(!a||!a.L||!a.L.ow||!B()||!B().def())return null;ensure(a);return S.e},
+  eject(){const a=A();if(!a||!F.on||!F.air||!S.e||a.CV!==S.e)return false;F.ejArm=null;eject(a,S.e,false);return true}};
+/* ================= end of job hooks ================= */
 })();
