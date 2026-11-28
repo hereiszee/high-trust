@@ -1493,6 +1493,7 @@ function owChevrons(){if(!OWS.chev){const sh=new THREE.Shape();sh.moveTo(-.45,-.
    One rule, one handler (the map's button and __ht.fastTravel): fast travel is by the family car. In it, or on foot within 30 m
    of it (he gets in), the car, the dad and the crew go; on foot further away, or in anything else, it is refused and nothing moves. */
 function ftRefusal(){const e=CV;
+  if(!e&&window.HT&&HT.Jet&&HT.Jet.on)return "You're still under the parachute. Land first, then fast travel.";/* the canopy keeps the dad and the camera in the air: the van would go home without him (owner's playtest: "home... I'm in the sky") */
   if(!e)return Math.hypot(P.pos.x-VAN.pos.x,P.pos.z-VAN.pos.z)<30?null:'Fast travel is by minivan. Get back to the minivan first.';
   if(e.loaner)return e.loaner;/* Sensible Dragway (js/dragstrip.js): its loaners stay at the strip; your own car mid-pass waits for the pass */
   if(e===VAN)return null;
@@ -1514,9 +1515,10 @@ function owFastTravel(pin){if(!L||mode!=='hub'||!pin||!pin.fast)return false;
   if(!p)return false;
   const from=CV||VAN,dist=Math.hypot(p.x-from.pos.x,p.z-from.pos.z);/* before the move (it used to be measured after: always "8 seconds") */
   const go=()=>{if(!CV)enterVan();const e=CV||VAN;e.pos.set(p.x,0,p.z);e.yaw=p.yaw!=null?p.yaw:-Math.PI/2;owStopCar(e);if(e.car){e.car.spd=0}e.spd=0;if(!L.ow)collide(e.pos,1.1);syncCar(e);P.pos.set(e.pos.x,0,e.pos.z);P.yaw=e.yaw;P.vault=null;P.vy=0;
+    try{if(HT.Jet&&HT.Jet.F&&HT.Jet.F.chute)HT.Jet.reset()}catch(_){}/* nothing of a flight comes along: no canopy, flight radius or sky camera */
     for(const a of allies)a.pos.set(e.pos.x,0,e.pos.z);sunFollow(e.pos.x,e.pos.z);OWS.gpsKey=''};
   const f=owFade();f.style.opacity='1';
-  setTimeout(()=>{go();owArrive(p.x,p.z,()=>{f.style.opacity='0';HUD.feed('Fast travel · '+(pin.label||(WORLD&&WORLD.places[pin.place]||{}).label||'there'),'info');
+  setTimeout(()=>{go();owArrive(p.x,p.z,()=>{P.pos.y=0;resetMove();/* on the built ground, no fall or jump carried over */f.style.opacity='0';HUD.feed('Fast travel · '+(pin.label||(WORLD&&WORLD.places[pin.place]||{}).label||'there'),'info');
     HUD.feed('Saved you '+Math.max(8,Math.round(dist/14))+' seconds and one argument about directions.','info')})},360);return true}
 HUD.minimap.onFastTravel(pin=>owFastTravel(pin));
 /* meta hook: shop entrances at the world's own Hank's Hardware (door R) and Dad's Auto (door U, service bay ring) */
