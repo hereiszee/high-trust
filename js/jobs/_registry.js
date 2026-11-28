@@ -86,7 +86,7 @@ function roundTrip(j,M){if(!isFn(j.save))return{ok:true,skipped:true};const s=j.
 /* job files: everything SPEC3 plans, so later waves never touch index.html. A file that is missing or empty just never registers. */
 const FILES=['_stops','_race','_escort','_props','_runner',
   'taxi','blitz','talk','mower','overwatch','sabotage','hoa','tail','tow','cargo','crossing','pawn','cones','moving','arrest',
-  'brake','roundup','bike','heist','patrol','porch','carwash','finale'];
+  'brake','roundup','bike','heist','patrol','porch','carwash','finale','airmail'];
 HT.Jobs={register,wrap,bind,on,item,get,list,active,hooks,lockReason,medalOf,roundTrip,HOOKS,FILES,stats,items,
   get bound(){return!!G},_reset(){jobs.clear();items.clear();pending.length=0;for(const h of HOOKS)sys[h].length=0;G=null}};
 if(typeof module!=='undefined'&&module.exports)module.exports=HT.Jobs;
