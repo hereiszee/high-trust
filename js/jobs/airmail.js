@@ -344,17 +344,18 @@ function assist(M,dt){tmps();const F=JF(),a=A();if(M.ph!=='home'||!F||!F.on||!F.
   const f=_v.set(1,0,0).applyQuaternion(F.q),hdg=Math.atan2(-f.x,-f.z),toW=wrap(hdg-Math.PI/2);
   if(M.ga&&(alt>60||x<RWY.x0-150||x>RWY.x1+300))M.ga=false;if(M.ga)return;
   if(!(x>RWY.x0+20&&x<RWY.x1+700&&Math.abs(z-RWY.z)<90&&Math.abs(toW)<.75&&alt<140))return;M.assisted=true;
-  const handsOff=Math.abs(F.inp.r)<.3||alt<25;/* the last 25 m: the assist has it, whatever the stick says */
+  const handsOff=Math.abs(F.inp.r)<.3||alt<25&&Math.abs(F.inp.r)<.6;/* it helps, never flies for you: a firm hand on the stick always wins (the last 25 m it lets a little wobble through) */
   /* heading: aim at a point on the centre line ahead */
   if(handsOff){const ahead=Math.max(60,(x-RWY.x1)*.5+40),want=Math.atan2(-(-ahead),-(RWY.z-z));const err=wrap(want-hdg);_q.setFromAxisAngle(_up,clamp(err,-1,1)*Math.min(1,dt*.9));F.q.premultiply(_q)}
   /* wings level below 60 m */
-  if(alt<60){const u=new THREE.Vector3(0,1,0).applyQuaternion(F.q),r=new THREE.Vector3(0,0,1).applyQuaternion(F.q),bank=Math.atan2(-r.y,u.y);_q.setFromAxisAngle(f,-bank*Math.min(1,dt*(handsOff?2.5:1.2)));F.q.premultiply(_q)}
+  if(alt<60&&Math.abs(F.inp.r)<.6){const u=new THREE.Vector3(0,1,0).applyQuaternion(F.q),r=new THREE.Vector3(0,0,1).applyQuaternion(F.q),bank=Math.atan2(-r.y,u.y);_q.setFromAxisAngle(f,-bank*Math.min(1,dt*(handsOff?2.5:1.2)));F.q.premultiply(_q)}
   /* glide: nose toward the path, never steeper than -7 degrees near the ground */
   const glide=Math.max(0,(x-TD)*SLOPE),pt=Math.asin(clamp(f.y,-1,1));let want=clamp((glide-alt)*.025-.06,-.22,.05);if(alt<8)want=Math.max(want,x<RWY.x1?-.07:-.05);if(alt<2.5)want=-.01;/* the flare */
-  if(Math.abs(F.inp.p)<.3||alt<20){const side=new THREE.Vector3(0,0,1).applyQuaternion(F.q);_q.setFromAxisAngle(side,(want-pt)*Math.min(1,dt*4.5));F.q.premultiply(_q)}
-  F.q.normalize();if(alt<70&&!F.gear){F.gear=1}if(alt<50&&F.thr>.3)F.thr=Math.max(.3,F.thr-dt*.3);if(alt<25)F.thr=Math.min(F.thr,.2);if(alt<5)F.thr=Math.min(F.thr,.1);
+  if(Math.abs(F.inp.p)<.3||alt<20&&Math.abs(F.inp.p)<.6){const side=new THREE.Vector3(0,0,1).applyQuaternion(F.q);_q.setFromAxisAngle(side,(want-pt)*Math.min(1,dt*4.5));F.q.premultiply(_q)}
+  F.q.normalize();if(alt<70&&!F.gear){F.gear=1}const pulling=F.inp.p<-.6;/* nose hard up: the pilot is going around; leave the throttle alone *//* the throttle is eased back once at each step (50 m, 25 m, 5 m): after that W / RT moves it again as normal */
+  if(!pulling){const st=M.thrStep|0;if(alt<50&&st<1){M.thrStep=1;F.thr=Math.min(F.thr,.3)}if(alt<25&&st<2){M.thrStep=2;F.thr=Math.min(F.thr,.2)}if(alt<5&&st<3){M.thrStep=3;F.thr=Math.min(F.thr,.1)}}
   /* out of runway and still floating: go around (full power, nose up), then come back round to the rings */
-  if(x<RWY.x0+70&&alt>1&&!M.ga){M.ga=true;M.ring=0;M.goAround=(M.goAround|0)+1;F.thr=1;F.gear=0;say('Tower',"Go around, DAD-1! Power up, nose up. Come round and try the rings again.",true);_q.setFromAxisAngle(new THREE.Vector3(0,0,1).applyQuaternion(F.q),.25);F.q.premultiply(_q)}}
+  if(x<RWY.x0+70&&alt>1&&!M.ga){M.ga=true;M.thrStep=0;M.ring=0;M.goAround=(M.goAround|0)+1;F.thr=1;F.gear=0;say('Tower',"Go around, DAD-1! Power up, nose up. Come round and try the rings again.",true);_q.setFromAxisAngle(new THREE.Vector3(0,0,1).applyQuaternion(F.q),.25);F.q.premultiply(_q)}}
 
 /* ---------------- the job ---------------- */
 let END='';
